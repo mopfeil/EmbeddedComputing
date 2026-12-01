@@ -14,7 +14,7 @@ frame: wiring, set-up and empty functions with `TODO` comments. Fill in the TODO
 | Language | Needs | Build (Terminal > Run Build Task) | Firmware for Wokwi |
 |---|---|---|---|
 | C | extension **PlatformIO IDE** (the first build downloads the Pico core, a few minutes) | `pio run` | `c/.pio/build/pico/firmware.uf2` |
-| MicroPython | Python 3; run the task "Python: set up .venv (once)" | `python make_uf2.py` (MicroPython + your `main.py` in one `.uf2`) | `python/build/main.uf2` |
+| MicroPython | Python 3, no packages (for the faster mpremote route: run the task "Python: set up .venv (once)") | `python make_uf2.py` (MicroPython + your `main.py` in one `.uf2`) | `python/build/main.uf2` |
 | Rust | `rustup target add thumbv6m-none-eabi`, extension rust-analyzer | `cargo build --release` | `rust/target/thumbv6m-none-eabi/release/et1` |
 
 3. Build, open a file of the same folder, then F1 > **"Wokwi: Start Simulator"**. Your `printf`/`print`/`writeln!`
@@ -30,10 +30,9 @@ Once:
 
 1. Open `et1.code-workspace` (File > Open Workspace from File). Install the extensions **Wokwi Simulator** and
    **Python** if VS Code offers them, and get the Wokwi licence (F1 > "Wokwi: Request a New License").
-2. Terminal > Run Task… > **"Python: set up .venv (once)"**. Wait for "Successfully installed …". This creates
-   `python\.venv` with `littlefs-python` and `mpremote`.
-   The workspace and the tasks use the Python of MSYS2: `C:\msys64\ucrt64\bin\python.exe`. If the task
-   fails, do the same by hand in a terminal (MSYS2 puts the programs of `.venv` in `bin\`, not `Scripts\`):
+2. The workspace and the tasks use the Python of MSYS2: `C:\msys64\ucrt64\bin\python.exe`. The build needs
+   nothing else. Only for the mpremote task: Terminal > Run Task… > **"Python: set up .venv (once)"**, wait for
+   "Successfully installed …". This creates `python\.venv` with `mpremote`. If the task fails, do the same by hand in a terminal (MSYS2 puts the programs of `.venv` in `bin\`, not `Scripts\`):
    ```powershell
    cd <your clone>\Lab\2-programming\python
    C:\msys64\ucrt64\bin\python.exe -m venv .venv
@@ -49,9 +48,9 @@ Every time:
 5. After a change: save, Ctrl+Shift+B, start the simulator again. Or, while the simulation runs: Terminal > Run
    Task… > "Python: run main.py in the running simulation (mpremote)".
 
-Build with the build task, not with the ▶ "Run Python File" button: that button uses the system Python. If you
-use it anyway, `make_uf2.py` switches to `.venv` by itself, or tells you to create it first
-(`No module named 'littlefs'` in older versions of the script means the same).
+`make_uf2.py` needs no packages, so the ▶ "Run Python File" button works as well. An error
+`No module named 'littlefs'` or "Failed building wheel for littlefs-python" comes from an older version of the
+script: pull the current one.
 
 ### Reset the Python environment
 

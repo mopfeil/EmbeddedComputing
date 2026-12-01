@@ -7,33 +7,68 @@ appends it to the firmware. The Pico then runs main.py after reset.
 
     python make_uf2.py                 # downloads MicroPython once, writes build/main.uf2
 
-Needs: pip install littlefs-python   (see ../requirements.txt)
+Needs only Python 3 (no packages): the LittleFS image is written by lfs_image()
+below, so no C compiler is needed (littlefs-python has no wheels for MSYS2).
 """
 import pathlib
 import struct
 import sys
 import urllib.request
-
-try:
-    from littlefs import LittleFS
-except ImportError:
-    # Started with a Python that lacks littlefs-python, e.g. with the Run button
-    # of VS Code (system Python): run again with the .venv of the set-up task.
-    me = pathlib.Path(__file__).resolve()
-    for venv in (me.parent / ".venv", me.parent.parent / ".venv"):
-        for py in (venv / "Scripts" / "python.exe", venv / "bin" / "python"):
-            if py.exists() and pathlib.Path(sys.prefix).resolve() != venv.resolve():
-                import subprocess
-                sys.exit(subprocess.call([str(py), str(me)] + sys.argv[1:]))
-    sys.exit("make_uf2.py needs the package littlefs-python, which this Python does not have:\n"
-             f"    {sys.executable}\n"
-             "Run the task \"set up .venv (once)\" (Terminal > Run Task), then build with\n"
-             "Terminal > Run Build Task. Or install it here: python -m pip install littlefs-python")
+import zlib
 
 FIRMWARE_URL = "https://micropython.org/resources/firmware/RPI_PICO-20260824-v1.29.0.uf2"
 FS_START = 0x10000000 + (2048 - 1408) * 1024   # RPI_PICO: last 1408 KB of the 2 MB flash
 BLOCK = 4096
 FAMILY_RP2040 = 0xE48BFF56
+
+BLOCK_COUNT = 1408 * 1024 // BLOCK
+PROG = 256                                       # prog_size as rp2 _boot.py
+
+
+def lfs_image(files):
+    """LittleFS v2.1 image: root directory (blocks 0/1) holding the given files.
+
+    Written as one compacted commit, as littlefs itself would leave it. The
+    file contents are CTZ skip lists in blocks 2, 3, ... (format: littlefs SPEC.md).
+    """
+    img = bytearray(b"\xff" * (BLOCK * BLOCK_COUNT))
+    entries = [(0x0FF, b"littlefs",                                  # superblock: id 0
+                0x201, struct.pack("<6I", 0x00020001, BLOCK, BLOCK_COUNT, 255, 0x7FFFFFFF, 1022))]
+    nxt = 2                                                          # next free block
+    for f in sorted(files, key=lambda f: f.name.encode()):            # ids sorted by name
+        data = f.read_bytes()
+        if not data:
+            entries.append((0x001, f.name.encode(), 0x201, b""))     # empty inline file
+            continue
+        blocks, pos, n = [], 0, 0
+        while pos < len(data):                                       # block n of the file:
+            ptrs = 0 if n == 0 else (n & -n).bit_length()            # ctz(n)+1 back pointers
+            head = b"".join(struct.pack("<I", blocks[n - (1 << i)]) for i in range(ptrs))
+            chunk = data[pos:pos + BLOCK - len(head)]
+            img[nxt * BLOCK:nxt * BLOCK + len(head) + len(chunk)] = head + chunk
+            blocks.append(nxt)
+            nxt, pos, n = nxt + 1, pos + len(chunk), n + 1
+        entries.append((0x001, f.name.encode(), 0x202, struct.pack("<II", blocks[-1], len(data))))
+    if nxt > BLOCK_COUNT:
+        sys.exit("files too big for the file system")
+
+    meta, ptag = bytearray(struct.pack("<I", 1)), 0xFFFFFFFF         # revision 1
+
+    def tag(typ, id_, payload, length=None):
+        nonlocal ptag
+        t = (typ << 20) | (id_ << 10) | (len(payload) if length is None else length)
+        meta.extend(struct.pack(">I", t ^ ptag) + payload)          # tags are XOR-chained
+        ptag = t
+
+    for id_, (ntype, name, stype, sdata) in enumerate(entries):
+        tag(ntype, id_, name)
+        tag(stype, id_, sdata)
+    end = -(-(len(meta) + 8) // PROG) * PROG                          # commit ends on a prog unit
+    tag(0x500, 0x3FF, b"", end - len(meta) - 4)                       # CRC tag, padding included
+    meta += struct.pack("<I", zlib.crc32(meta) ^ 0xFFFFFFFF)          # littlefs: no final XOR
+    img[:len(meta)] = meta                                            # block 1 stays erased
+    return bytes(img)
+
 
 here = pathlib.Path(__file__).parent
 build = here / "build"
@@ -44,12 +79,8 @@ if not firmware.exists():
     urllib.request.urlretrieve(FIRMWARE_URL, firmware)
 
 # 1. LittleFS image with main.py (and any further .py files given on the command line)
-fs = LittleFS(block_size=BLOCK, block_count=1408 * 1024 // BLOCK,
-              read_size=32, prog_size=256, lookahead_size=32)   # as rp2 _boot.py
-for f in [here / "main.py"] + [pathlib.Path(p) for p in sys.argv[1:]]:
-    with fs.open(f.name, "wb") as out:
-        out.write(f.read_bytes())
-image = bytes(fs.context.buffer).rstrip(b"\xff")
+image = lfs_image([here / "main.py"] + [pathlib.Path(p) for p in sys.argv[1:]])
+image = image.rstrip(b"\xff")
 image += b"\xff" * (-len(image) % 256)
 
 # 2. convert the image to UF2 blocks (256 data bytes each) and append them

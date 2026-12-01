@@ -4,7 +4,7 @@
 |---|---|
 | Board | **Raspberry Pi Pico** (RP2040), `wokwi-pi-pico` in `diagram.json`, **no** serial monitor connection on GP0/GP1 |
 | PlatformIO environment | **none** – the firmware is the official MicroPython 1.29 image plus a file system with `main.py` |
-| Set-up (once) | Run Task "3p: set up .venv (once)" – creates `../.venv` with `littlefs-python` and `mpremote` |
+| Set-up (once) | Run Task "3p: set up .venv (once)" – creates `../.venv` with `mpremote` (the build itself needs no packages) |
 | Build | Run Task "3p: build main.uf2 (MicroPython + main.py)" (`python make_uf2.py`) – after **every** change of `main.py` |
 | Firmware for Wokwi | `build/main.uf2` |
 | Output | serial monitor of the simulator (MicroPython prints on USB) |
@@ -52,4 +52,4 @@ ten times faster than the Python loop. The C reference (`c_reference`) prints ab
 | `MemoryError` | big buffers allocated after the DFT (heap fragmented) – allocate them first, as `main.py` does |
 | `ViperTypeError` or `NameError: ptr16` | `ptr16` exists only inside a function with `@micropython.viper` |
 | the means differ | an error in one of the variants (e.g. `s // n` with the wrong `n`) |
-| `make_uf2.py`: `No module named littlefs` | the `.venv` was not set up |
+| `make_uf2.py`: `No module named littlefs` | old version of `make_uf2.py`: pull the current one (it needs no packages) |
