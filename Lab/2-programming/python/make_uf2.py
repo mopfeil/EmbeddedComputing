@@ -21,7 +21,8 @@ except ImportError:
     # of VS Code (system Python): run again with the .venv of the set-up task.
     me = pathlib.Path(__file__).resolve()
     for venv in (me.parent / ".venv", me.parent.parent / ".venv"):
-        for py in (venv / "Scripts" / "python.exe", venv / "bin" / "python"):
+        for py in (venv / "Scripts" / "python.exe", venv / "bin" / "python.exe",   # Windows, MSYS2
+                   venv / "bin" / "python"):
             if py.exists() and pathlib.Path(sys.prefix).resolve() != venv.resolve():
                 import subprocess
                 sys.exit(subprocess.call([str(py), str(me)] + sys.argv[1:]))

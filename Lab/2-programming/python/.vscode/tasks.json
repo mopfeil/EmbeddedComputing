@@ -2,10 +2,12 @@
   // "set up .venv" once, then build main.uf2 (MicroPython + main.py) after
   // every change of main.py, then F1 -> "Wokwi: Start Simulator".
   // Faster while the simulation runs: the mpremote task sends main.py to it.
+  // Windows: Python of MSYS2 (C:\msys64\ucrt64\bin\python.exe); its .venv has bin\ instead of Scripts\.
   "version": "2.0.0",
+  "windows": { "options": { "shell": { "executable": "powershell.exe", "args": ["-NoProfile", "-Command"] } } },
   "tasks": [
-    { "label": "Python: set up .venv (once)", "type": "shell", "command": "python3 -m venv .venv && .venv/bin/pip install -r requirements.txt", "windows": { "command": "py -3 -m venv .venv; .venv\\Scripts\\pip install -r requirements.txt" }, "problemMatcher": [] },
-    { "label": "Python: build main.uf2", "type": "shell", "command": ".venv/bin/python make_uf2.py", "windows": { "command": ".venv\\Scripts\\python make_uf2.py" }, "group": { "kind": "build", "isDefault": true }, "problemMatcher": [] },
-    { "label": "Python: run main.py in the running simulation (mpremote)", "type": "shell", "command": ".venv/bin/mpremote connect port:rfc2217://localhost:4000 run main.py", "windows": { "command": ".venv\\Scripts\\mpremote connect port:rfc2217://localhost:4000 run main.py" }, "problemMatcher": [] }
+    { "label": "Python: set up .venv (once)", "type": "shell", "command": "python3 -m venv .venv && .venv/bin/pip install -r requirements.txt", "windows": { "command": "& 'C:\\msys64\\ucrt64\\bin\\python.exe' -m venv .venv; $py = if (Test-Path .venv\\Scripts\\python.exe) { '.venv\\Scripts\\python.exe' } else { '.venv\\bin\\python.exe' }; & $py -m pip install -r requirements.txt" }, "problemMatcher": [] },
+    { "label": "Python: build main.uf2", "type": "shell", "command": ".venv/bin/python make_uf2.py", "windows": { "command": "& 'C:\\msys64\\ucrt64\\bin\\python.exe' make_uf2.py" }, "group": { "kind": "build", "isDefault": true }, "problemMatcher": [] },
+    { "label": "Python: run main.py in the running simulation (mpremote)", "type": "shell", "command": ".venv/bin/mpremote connect port:rfc2217://localhost:4000 run main.py", "windows": { "command": "$py = if (Test-Path .venv\\Scripts\\python.exe) { '.venv\\Scripts\\python.exe' } else { '.venv\\bin\\python.exe' }; & $py -m mpremote connect port:rfc2217://localhost:4000 run main.py" }, "problemMatcher": [] }
   ]
 }

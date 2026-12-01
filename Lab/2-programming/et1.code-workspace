@@ -12,7 +12,9 @@
   ],
   "settings": {
     "files.exclude": { "**/target": true, "**/.pio": true, "**/.venv": true, "**/build": true, "**/*.wasm": true },
-    "python.defaultInterpreterPath": "${workspaceFolder:MicroPython}/.venv/bin/python"
+    // Windows: Python of MSYS2 (UCRT64). Reset: F1 > "Python: Clear Workspace Interpreter Setting",
+    // then F1 > "Developer: Reload Window" (see README, "Reset the Python environment").
+    "python.defaultInterpreterPath": "C:\\msys64\\ucrt64\\bin\\python.exe"
   },
   "extensions": {
     "recommendations": [

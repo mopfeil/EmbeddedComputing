@@ -32,11 +32,12 @@ Once:
    **Python** if VS Code offers them, and get the Wokwi licence (F1 > "Wokwi: Request a New License").
 2. Terminal > Run Task… > **"Python: set up .venv (once)"**. Wait for "Successfully installed …". This creates
    `python\.venv` with `littlefs-python` and `mpremote`.
-   If `py` is not found, do the same by hand in a terminal (use the path of your Python installation):
+   The workspace and the tasks use the Python of MSYS2: `C:\msys64\ucrt64\bin\python.exe`. If the task
+   fails, do the same by hand in a terminal (MSYS2 puts the programs of `.venv` in `bin\`, not `Scripts\`):
    ```powershell
    cd <your clone>\Lab\2-programming\python
-   C:\Python314\python.exe -m venv .venv
-   .venv\Scripts\pip install -r requirements.txt
+   C:\msys64\ucrt64\bin\python.exe -m venv .venv
+   .venv\bin\python.exe -m pip install -r requirements.txt
    ```
 
 Every time:
@@ -51,6 +52,19 @@ Every time:
 Build with the build task, not with the ▶ "Run Python File" button: that button uses the system Python. If you
 use it anyway, `make_uf2.py` switches to `.venv` by itself, or tells you to create it first
 (`No module named 'littlefs'` in older versions of the script means the same).
+
+### Reset the Python environment
+
+If VS Code still uses another Python (wrong interpreter at the bottom right, `No module named ...`):
+
+1. F1 > **"Python: Clear Workspace Interpreter Setting"** removes the interpreter VS Code stored for this
+   workspace. Then it takes `C:\msys64\ucrt64\bin\python.exe` from the workspace settings again.
+2. F1 > **"Developer: Reload Window"**. If the old interpreter still shows up: F1 > **"Python: Clear Cache
+   and Reload Window"**.
+3. If the `.venv` itself is broken: delete the folder `python\.venv` and run the task
+   "Python: set up .venv (once)" again.
+
+To pick an interpreter by hand: F1 > "Python: Select Interpreter" > "Enter interpreter path…".
 
 ## The simulated hardware
 
