@@ -1,0 +1,12 @@
+# Wokwi for VS Code: cargo build --release (Ctrl+Shift+B), then F1 -> "Wokwi: Start Simulator".
+# Expected: a running light on the LED bar.
+# Serial monitor: UART0 on GP0/GP1, 115200 baud.
+# gdbServerPort: only used with F1 -> "Wokwi: Start Simulator and Wait for Debugger".
+# vcdFile: the logic analyzer recording (written when the simulation stops),
+#          open it with PulseView or GTKWave.
+[wokwi]
+version = 1
+firmware = "../../target/thumbv6m-none-eabi/release/spi_shift_register"
+elf = "../../target/thumbv6m-none-eabi/release/spi_shift_register"
+gdbServerPort = 3333
+vcdFile = "logic-capture.vcd"

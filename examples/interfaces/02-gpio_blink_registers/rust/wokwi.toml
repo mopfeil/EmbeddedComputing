@@ -1,0 +1,12 @@
+# Wokwi for VS Code: cargo build --release (Ctrl+Shift+B), then F1 -> "Wokwi: Start Simulator".
+# Expected: LED toggles every 500 ms (C: GP15, Rust: on-board LED GP25).
+# Serial monitor: UART0 on GP0/GP1, 115200 baud.
+# gdbServerPort: only used with F1 -> "Wokwi: Start Simulator and Wait for Debugger".
+# vcdFile: the logic analyzer recording (written when the simulation stops),
+#          open it with PulseView or GTKWave.
+[wokwi]
+version = 1
+firmware = "../../target/thumbv6m-none-eabi/release/gpio_blink_registers"
+elf = "../../target/thumbv6m-none-eabi/release/gpio_blink_registers"
+gdbServerPort = 3333
+vcdFile = "logic-capture.vcd"

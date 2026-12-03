@@ -1,0 +1,16 @@
+# Part of the cargo workspace in examples/interfaces (Cargo.toml there:
+# versions of the dependencies, build profiles; target/ is shared, too).
+[package]
+name = "button_irq"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+cortex-m.workspace = true
+cortex-m-rt.workspace = true
+critical-section.workspace = true
+embedded-hal.workspace = true
+embedded-hal-nb.workspace = true
+embedded-hal-0-2.workspace = true
+panic-halt.workspace = true
+rp-pico.workspace = true

@@ -1,0 +1,12 @@
+# Wokwi for VS Code: build with PlatformIO (Ctrl+Shift+B), then F1 -> "Wokwi: Start Simulator".
+# Expected: type into the serial monitor: the text comes back in upper case.
+# Serial monitor: UART0 on GP0/GP1, 115200 baud.
+# gdbServerPort: only used with F1 -> "Wokwi: Start Simulator and Wait for Debugger".
+# vcdFile: the logic analyzer recording (written when the simulation stops),
+#          open it with PulseView or GTKWave.
+[wokwi]
+version = 1
+firmware = ".pio/build/pico/firmware.uf2"
+elf = ".pio/build/pico/firmware.elf"
+gdbServerPort = 3333
+vcdFile = "logic-capture.vcd"
