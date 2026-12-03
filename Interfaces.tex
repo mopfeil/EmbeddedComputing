@@ -858,11 +858,120 @@ topology & point-to-point & bus, 7 bit addresses & bus, chip select lines \\
 direction & full duplex & half duplex & full duplex \\
 typical speed & 9.6 k -- 1 Mbit/s & 100 k, 400 k, 1 Mbit/s & 1 -- 50 Mbit/s \\
 typical use & console, GPS, modems & sensors, EEPROM, RTC & displays, flash, SD card \\
+distance & cm (3.3\,V), RS-232: 15\,m, RS-485: 1\,km & on the board ($\le$ 400\,pF) & on the board, short traces \\
+controller pins for 4 devices & 8 (one UART each) & 2 & 3 + 4 CS = 7 \\
+acknowledge / error check & none (optional parity bit) & ACK/NACK after every byte & none \\
 \hline
 \end{tabular}}
 \end{center}
 \bi
 	\ite ``controller'' and ``peripheral'' (or ``target'') replace the older terms master and slave; for SPI the data lines are called COPI (controller out, peripheral in) and CIPO -- older documents use MOSI and MISO
+\ei
+\os{\newpage}
+
+\nsl{None of the three interfaces is best in general; each one trades pins,
+speed, distance and robustness differently. The UART needs no clock line and
+works over long cables with suitable drivers, but connects only two
+partners. I$^2$C connects many devices with two wires and confirms every byte,
+but is slow and limited to short lines. SPI is fast and simple in hardware,
+but costs one select line per device and gives no feedback at all. The
+following slides compare them and show which interface is chosen for which
+kind of device.}
+
+\item[{\rot\bf Advantages and disadvantages}]~\\[-\lblskip]
+\begin{center}
+\adjustbox{max width=\linewidth,max totalheight=0.8\textheight}{%
+\begin{tikzpicture}[font=\sffamily\footnotesize,
+	head/.style={draw,thick,rounded corners,fill=#1,text width=58mm,minimum height=8mm,align=center,font=\sffamily\bfseries},
+	pro/.style={draw,thick,rounded corners,fill=green!8,text width=58mm,minimum height=58mm,align=left,inner sep=4pt,anchor=north},
+	con/.style={draw,thick,rounded corners,fill=red!8,text width=58mm,minimum height=52mm,align=left,inner sep=4pt,anchor=north}]
+	\node[head=rwucyan!20] at (0,0)   {UART};
+	\node[head=rwuviolet!20] at (6.4,0) {I$^2$C};
+	\node[head=orange!25] at (12.8,0) {SPI};
+	\node[pro] (p1) at (0,-0.6) {%
+		+ only 2 wires, no clock line\\
+		+ in every MCU, PC via USB-serial adapter\\
+		+ full duplex, both sides send when they want\\
+		+ long cables with RS-232 / RS-485 drivers\\
+		+ easy to debug: any terminal program};
+	\node[pro] (p2) at (6.4,-0.6) {%
+		+ 2 wires for many devices (7 bit address)\\
+		+ ACK per byte: a missing device is noticed\\
+		+ standard register access: many cheap sensors\\
+		+ open drain: no short circuit, several controllers possible\\
+		+ different voltages with simple level shifters};
+	\node[pro] (p3) at (12.8,-0.6) {%
+		+ fast: tens of Mbit/s, full duplex\\
+		+ simple: shift registers, no addresses, any frame length\\
+		+ push-pull lines: clean, fast edges\\
+		+ good for streams and DMA (display, flash, ADC)\\
+		+ quad / octal SPI for external flash};
+	\node[con] at ($(p1.south)+(0,-0.25)$) {%
+		-- point-to-point: one partner per UART\\
+		-- both sides need the same baud rate, clocks must match within a few percent\\
+		-- 10 bits on the line per 8 data bits\\
+		-- no addresses, no acknowledge\\
+		-- typically $\le$ 1\,Mbit/s};
+	\node[con] at ($(p2.south)+(0,-0.25)$) {%
+		-- slow: 100\,k / 400\,k / 1\,Mbit/s, half duplex\\
+		-- pull-ups and bus capacitance limit rise time and line length\\
+		-- fixed addresses: two identical sensors may collide\\
+		-- one device holding SDA low blocks the whole bus\\
+		-- more complex protocol};
+	\node[con] at ($(p3.south)+(0,-0.25)$) {%
+		-- 4 wires + one CS per device: many pins\\
+		-- no acknowledge: a missing device just reads 0x00 or 0xFF\\
+		-- 4 modes, every device has its own command set\\
+		-- short distances only (signal integrity)\\
+		-- one controller only};
+\end{tikzpicture}}
+\end{center}
+\os{\newpage}
+
+\item[{\rot\bf Which interface for which job?}]~\\[-\lblskip]
+\begin{center}
+\adjustbox{max width=\linewidth,max totalheight=0.74\textheight}{%
+\begin{tikzpicture}[font=\sffamily\small,>=Stealth,
+	dec/.style={draw,thick,diamond,aspect=4.5,fill=yellow!15,align=center,inner sep=0pt,text width=62mm},
+	res/.style={draw,very thick,rounded corners,fill=#1,align=left,text width=66mm,minimum height=10mm,anchor=west}]
+	\node[dec] (d1) at (0,0)    {long cable, leaves the device, noisy environment?};
+	\node[dec] (d2) at (0,-2.5) {partner with its own processor (PC, GPS, radio module)?};
+	\node[dec] (d3) at (0,-5.0) {high data rate or continuous stream?};
+	\node[dec] (d4) at (0,-7.5) {many slow chips,\\ few pins left?};
+	\node[res=rwucyan!10,anchor=north,align=center,text width=90mm] (r5) at (0,-9.0) {many chips offer both I$^2$C and SPI: \textbf{I$^2$C} saves pins, \textbf{SPI} gives speed};
+	\node[res=gray!15]      (r1) at (6.8,0)    {\textbf{differential}: RS-485, CAN, Ethernet (see ``beyond the board'')};
+	\node[res=rwucyan!20]   (r2) at (6.8,-2.5) {\textbf{UART} (or USB): console, AT commands, NMEA};
+	\node[res=orange!25]    (r3) at (6.8,-5.0) {\textbf{SPI}: display, flash, SD card, fast ADC};
+	\node[res=rwuviolet!20] (r4) at (6.8,-7.5) {\textbf{I$^2$C}: sensors, RTC, EEPROM, configuration of other chips};
+	\foreach \i in {1,2,3,4} \draw[->,thick] (d\i.east) -- node[above]{yes} (r\i.west);
+	\draw[->,thick] (d1) -- node[right,xshift=1mm]{no} (d2); \draw[->,thick] (d2) -- node[right,xshift=1mm]{no} (d3);
+	\draw[->,thick] (d3) -- node[right,xshift=1mm]{no} (d4); \draw[->,thick] (d4) -- node[right,xshift=1mm]{no} (r5);
+\end{tikzpicture}}
+\end{center}
+\os{\newpage}
+
+\item[{\rot\bf Typical devices and their interface}]~\\[-\lblskip]
+\begin{center}
+\adjustbox{max width=\linewidth,max totalheight=0.72\textheight}{%
+\begin{tabular}{|l|l|l|}
+\hline
+\textbf{device} & \textbf{interface} & \textbf{why} \\
+\hline
+MPU6050 motion sensor, BME280 climate sensor & I$^2$C (BME280 also SPI) & few bytes now and then, many sensors on one bus \\
+DS3231 real-time clock, 24C02 EEPROM & I$^2$C & slow, only a few registers \\
+SSD1306 OLED 128$\times$64 & I$^2$C or SPI & I$^2$C: 2 pins; SPI: faster refresh \\
+ILI9341 TFT 320$\times$240 & SPI & 150\,KB per frame -- far too much for I$^2$C \\
+W25Q flash, SD card & SPI / quad SPI & large blocks, high data rate \\
+MAX31855 thermocouple converter & SPI (read only) & 32 bits per reading, no commands \\
+MCP2515 CAN controller, 74HC595 & SPI & fast register access, simple shift register \\
+NEO-6M GPS receiver & UART & sends NMEA text lines on its own \\
+ESP32 / ESP8266 as Wi-Fi module, LTE modem & UART & own processor, AT commands \\
+debug console, bootloader & UART (via USB) & every PC can read it with a terminal \\
+\hline
+\end{tabular}}
+\end{center}
+\bi
+	\ite in our circuit: UART $\rightarrow$ serial monitor, I$^2$C $\rightarrow$ MPU6050, SPI $\rightarrow$ 74HC595
 \ei
 \os{\newpage}
 
@@ -1208,5 +1317,6 @@ void show(uint8_t pattern) {
 	\ite UART: record ``A'' in the logic analyzer, measure the bit time and compare with 1/115200\,s.
 	\ite I$^2$C: decode one register read of the MPU6050 in PulseView and mark START, address, ACK, repeated START and NACK.
 	\ite SPI: change the 74HC595 example to SPI mode 3. What happens and why?
+	\ite Choosing an interface: a data logger reads a temperature sensor once per second, stores the values on an SD card, shows them on a small OLED display and sends them to a PC. Which interface do you use for each part, and how many pins of the RP2040 does it cost?
 \ei
 \end{description}
