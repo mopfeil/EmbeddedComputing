@@ -1,9 +1,19 @@
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 % Chapter: Peripherals and Interfaces
 % Reference platform: Raspberry Pi Pico (RP2040), simulated in Wokwi.
-% Examples: examples/interfaces/c (Arduino-Pico core + Pico SDK, runs in the
-% browser) and examples/interfaces/rust (rp2040-hal, Wokwi for VS Code).
+% Examples: examples/interfaces/NN-name, one Wokwi for VS Code workspace per
+% example with c/ (PlatformIO, Arduino-Pico core + Pico SDK) and rust/
+% (rp2040-hal, cargo workspace). Output stages: Falstad circuits in
+% examples/interfaces/falstad (links generated into figures/falstad/links.tex).
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\input{figures/falstad/links}
+\newcommand{\ghinterfaces}{https://github.com/mopfeil/EmbeddedComputing/tree/main/examples/interfaces}
+% \wslink{NN-name}: link to the example's workspace folder on GitHub
+\newcommand{\wslink}[1]{\href{\ghinterfaces/#1}{\nolinkurl{#1}}}
+% \wokwiws{NN-name}: one right-aligned line under a listing
+\newcommand{\wokwiws}[1]{\par\hfill{\small\color{rwucyandark}$\triangleright$ Wokwi for VS Code, workspace \wslink{#1}}\par}
+% \falstad{\linkX}{X}{text}: open a Falstad circuit of the worksheet
+\newcommand{\falstad}[3]{\href{#1}{\color{rwucyandark}$\triangleright$\ Falstad #2: #3}}
 
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \section{Peripherals of a Microcontroller}
@@ -115,7 +125,7 @@ other microcontroller; only register names and addresses change.
 
 \item[{\rot\bf Our simulated circuit (Wokwi)}]~\\[-\lblskip]
 \bi
-	\ite one circuit for all examples of this chapter: \texttt{examples/interfaces/diagram.json}
+	\ite one circuit for all examples of this chapter (\texttt{diagram.json}, a copy in every example folder)
 \ei
 \begin{center}
 \resizebox{\textwidth}{!}{%
@@ -134,8 +144,35 @@ GP26 & potentiometer & ADC0 \\
 \end{center}
 \bi
 	\ite a logic analyzer records 8 of these signals (export as VCD file)
-	\ite C: paste sketch and \texttt{diagram.json} into a new Pico project on \url{https://wokwi.com}
-	\ite Rust: \texttt{cargo build --release}, then start the simulation with the Wokwi extension in VS Code
+\ei
+\os{\newpage}
+
+\item[{\rot\bf The examples: one VS Code workspace each}]~\\[-\lblskip]
+\bi
+	\ite \href{\ghinterfaces}{\texttt{examples/interfaces/}}\texttt{NN-name/NN-name.code-workspace}, each with a C and a Rust folder
+\ei
+\begin{center}
+\adjustbox{max width=\linewidth,max totalheight=0.5\textheight}{%
+\begin{tabular}{|l|l|}
+\hline
+\textbf{workspace} & \textbf{topic} \\
+\hline
+\wslink{01-gpio_blink} & GPIO output with the SDK / HAL \\
+\wslink{02-gpio_blink_registers} & the same with raw register accesses \\
+\wslink{03-button_debounce} & GPIO input, pull-up, software debouncing \\
+\wslink{04-button_irq} & GPIO interrupt, sharing data with an ISR \\
+\wslink{05-pwm_fade} & PWM slice, divider, TOP, duty cycle \\
+\wslink{06-watchdog} & watchdog timeout and reset reason \\
+\wslink{07-adc_uart} & ADC, temperature sensor, UART output \\
+\wslink{08-uart_echo} & UART receive and transmit \\
+\wslink{09-i2c_mpu6050} & I$^2$C register read/write, repeated start \\
+\wslink{10-spi_shift_register} & SPI mode 0, 74HC595 shift register \\
+\hline
+\end{tabular}}
+\end{center}
+\bi
+	\ite open the workspace, open a file of the C or Rust folder, \textbf{Ctrl+Shift+B} builds (\texttt{pio run} or \texttt{cargo build --release}), \textbf{F1 $\rightarrow$ Wokwi: Start Simulator} runs it
+	\ite the C sketches (\texttt{c/src/*.ino}) also run in the browser: \href{https://wokwi.com}{wokwi.com}
 \ei
 \os{\newpage}
 \end{description}
@@ -226,6 +263,7 @@ void loop() {
   delay(500);
 }
 \end{lstlisting}
+\wokwiws{02-gpio_blink_registers}
 \os{\newpage}
 
 \item[{\rot\bf The same with the Pico SDK (C)}]~\\[-\lstskip]
@@ -249,6 +287,7 @@ void loop() {
 \bi
 	\ite the SDK functions are thin wrappers around the registers shown before
 	\ite \texttt{gpio\_put()} writes to GPIO\_OUT\_SET or GPIO\_OUT\_CLR
+	\ite C and Rust version: workspace \wslink{01-gpio_blink}
 \ei
 \os{\newpage}
 
@@ -289,7 +328,7 @@ fn main() -> ! {
 		\ite after \texttt{into\_function::<FunctionUart>()} the pin can only be handed to a UART
 	\ei
 	\ite all of this is checked by the compiler and costs nothing at run time
-	\ite raw register access is still possible, but must be marked \texttt{unsafe} (see \texttt{gpio\_blink\_registers.rs})
+	\ite raw register access is still possible, but must be marked \texttt{unsafe} (see workspace \wslink{02-gpio_blink_registers})
 \ei
 \os{\newpage}
 
@@ -344,6 +383,25 @@ fn main() -> ! {
 \end{figure}
 \os{\newpage}
 
+\item[{\rot\bf Output stages in the simulator (Falstad CircuitJS)}]~\\[-\lblskip]
+\bi
+	\ite Wokwi shows only logic levels -- the analog behaviour of a pin is simulated in the browser with Falstad CircuitJS (click a link, the circuit opens and runs)
+	\ite models with roughly the values of an RP2040 pin (3.3\,V, 12\,mA drive setting)
+\ei
+\begin{itemize}
+	\item[] \falstad{\linkA}{A}{push-pull output as a curve tracer: $V_{OH}$, $V_{OL}$ over the load current}
+	\item[] \falstad{\linkB}{B}{capacitive load: rise and fall time, dynamic power}
+	\item[] \falstad{\linkC}{C}{two push-pull outputs driving against each other}
+	\item[] \falstad{\linkD}{D}{open-drain bus: pull-up sizing, wired AND}
+	\item[] \falstad{\linkE}{E}{pull-up to 5\,V: injection current through the protection diode}
+	\item[] \falstad{\linkF}{F}{relay coil on an open collector: kick-back, flyback diode}
+	\item[] \falstad{\linkG}{G}{fast edges on a 50\,$\Omega$ trace: ringing, series termination}
+\end{itemize}
+\bi
+	\ite tasks and questions: worksheet \emph{GPIO Output Stages in Simulation}, circuits in \href{\ghinterfaces/falstad}{\texttt{examples/interfaces/falstad}}
+\ei
+\os{\newpage}
+
 \item[{\rot\bf Inputs}]~\\[-\lblskip]
 \bi
 	\ite an unconnected (``floating'') input reads random values: it picks up noise
@@ -355,8 +413,8 @@ fn main() -> ! {
 	\ite \textbf{Schmitt trigger}: two switching thresholds (hysteresis), so a slowly changing or noisy signal gives one clean edge instead of many
 	\ite electrical limits matter
 	\bi
-		\ite 3.3\,V maximum on any pin of the RP2040 -- a 5\,V signal needs a level shifter or voltage divider
-		\ite drive strength 2, 4 (default), 8 or 12\,mA per pin -- enough for an LED, never for a motor or relay
+		\ite 3.3\,V maximum on any pin of the RP2040 -- a 5\,V signal needs a level shifter or voltage divider \falstad{\linkE}{E}{5\,V pull-up}
+		\ite drive strength 2, 4 (default), 8 or 12\,mA per pin -- enough for an LED, never for a motor or relay \falstad{\linkF}{F}{relay coil}
 	\ei
 \ei
 \os{\newpage}
@@ -412,7 +470,7 @@ loop {
 }
 \end{lstlisting}
 \bi
-	\ite C version: \texttt{examples/interfaces/c/button\_debounce}
+	\ite C and Rust version: workspace \wslink{03-button_debounce}
 \ei
 \os{\newpage}
 \end{description}
@@ -464,7 +522,7 @@ protected.}
 
 \item[{\rot\bf GPIO interrupt (C, Arduino API)}]~\\[-\lblskip]
 \bi
-	\ite try it: in Wokwi one press gave more than 30 interrupts -- the bouncing is visible again
+	\ite try it: in Wokwi one press gave more than 30 interrupts -- the bouncing is visible again (workspace \wslink{04-button_irq})
 \ei
 \begin{lstlisting}[language=C]
 const int LED = 15, BUTTON = 14;
@@ -661,7 +719,7 @@ loop {
 \end{lstlisting}
 \bi
 	\ite \texttt{set\_duty\_cycle()} comes from the \texttt{SetDutyCycle} trait of \texttt{embedded-hal}: drivers written against this trait work on every microcontroller with a HAL
-	\ite look at LED\_PWM in the logic analyzer: 1\,kHz, changing pulse width
+	\ite look at LED\_PWM in the logic analyzer: 1\,kHz, changing pulse width (workspace \wslink{05-pwm_fade})
 \ei
 \os{\newpage}
 
@@ -706,7 +764,7 @@ loop {
 \end{lstlisting}
 \bi
 	\ite hold the button for more than one second and watch the serial monitor -- on a real Pico (the Wokwi simulation did not perform the watchdog reset in our tests)
-	\ite C version: \texttt{watchdog\_enable()}, \texttt{watchdog\_update()}, \texttt{watchdog\_caused\_reboot()}
+	\ite C version: \texttt{watchdog\_enable()}, \texttt{watchdog\_update()}, \texttt{watchdog\_caused\_reboot()}; workspace \wslink{06-watchdog}
 \ei
 \os{\newpage}
 \end{description}
@@ -767,7 +825,7 @@ void loop() {
 }
 \end{lstlisting}
 \bi
-	\ite turn the potentiometer in Wokwi and watch the values; Rust version: \texttt{adc\_uart.rs}
+	\ite turn the potentiometer in Wokwi and watch the values; C and Rust: workspace \wslink{07-adc_uart}
 	\ite Wokwi does not simulate the temperature sensor: it reads 0 and the formula gives 437\,$^\circ$C -- always check measured values for plausibility
 \ei
 \os{\newpage}
@@ -887,6 +945,7 @@ loop {
     block!(uart.write(byte.to_ascii_uppercase())).unwrap();
 }
 \end{lstlisting}
+\wokwiws{08-uart_echo}
 \os{\newpage}
 
 \item[{\rot\bf I$^2$C: a two-wire bus}]~\\[-\lblskip]
@@ -896,7 +955,7 @@ loop {
 	\ite each peripheral has a 7 bit address (some 10 bit), e.g.\ MPU6050 = 0x68
 	\ite open drain makes the bus safe: nobody drives high, so two devices can never short the line
 	\ite speeds: standard mode 100\,kbit/s, fast mode 400\,kbit/s, fast mode plus 1\,Mbit/s
-	\ite typical pull-ups: 4.7\,k$\Omega$ at 100\,kHz, 2.2\,k$\Omega$ at 400\,kHz (the bus capacitance limits the rise time)
+	\ite typical pull-ups: 4.7\,k$\Omega$ at 100\,kHz, 2.2\,k$\Omega$ at 400\,kHz (the bus capacitance limits the rise time) \falstad{\linkD}{D}{open-drain bus}
 \ei
 \os{\newpage}
 \begin{figure}[!hbtp]
@@ -1006,7 +1065,7 @@ loop {
 \end{lstlisting}
 \bi
 	\ite \texttt{write\_read()} is the repeated-start transfer from the previous slide (trait \texttt{embedded\_hal::i2c::I2c})
-	\ite change the acceleration in Wokwi (click on the sensor) and compare SDA/SCL in the logic analyzer
+	\ite change the acceleration in Wokwi (click on the sensor) and compare SDA/SCL in the logic analyzer (workspace \wslink{09-i2c_mpu6050})
 \ei
 \os{\newpage}
 
@@ -1108,7 +1167,7 @@ void show(uint8_t pattern) {
 }
 \end{lstlisting}
 \bi
-	\ite Rust version: \texttt{spi\_shift\_register.rs} -- \texttt{spi.write()} followed by \texttt{spi.flush()}, which waits until the last bit has left the FIFO before the latch pulse
+	\ite Rust version in workspace \wslink{10-spi_shift_register} -- \texttt{spi.write()} followed by \texttt{spi.flush()}, which waits until the last bit has left the FIFO before the latch pulse
 \ei
 \os{\newpage}
 
