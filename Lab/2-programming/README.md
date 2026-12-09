@@ -47,6 +47,9 @@ Every time:
    The serial monitor shows `ET1 ready, task 2`.
 5. After a change: save, Ctrl+Shift+B, start the simulator again. Or, while the simulation runs: Terminal > Run
    Task… > "Python: run main.py in the running simulation (mpremote)".
+   Keep the Wokwi simulator tab visible while the task runs (e.g. right-click on its tab > "Split Right"):
+   if the tab is hidden behind `main.py`, the simulation pauses and mpremote fails with
+   `TransportError: could not enter raw repl`. Start the task only after `ET1 ready` has appeared.
 
 `make_uf2.py` needs no packages, so the ▶ "Run Python File" button works as well. An error
 `No module named 'littlefs'` or "Failed building wheel for littlefs-python" comes from an older version of the
