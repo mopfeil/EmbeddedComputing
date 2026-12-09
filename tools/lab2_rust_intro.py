@@ -1,14 +1,17 @@
 """Rust introduction for lab task 2 (ET1 robot, H-bridge).
 
-A 15-20 minute introduction to the Rust frame of lab task 2
-(Lab/2-programming/rust): the toolchain and the commands, the Rust concepts
-the TODOs need, and a tour of main.rs and board.rs, without giving away the
-solutions. Editable PPTX built with python-pptx, with speaker notes. Every
-code line on the slides was compiled with rustc 1.99 for thumbv6m-none-eabi
-inside the frame; the compiler messages shown are the real ones (shortened).
+An introduction (about 45 minutes) to the Rust frame of lab task 2
+(Lab/2-programming/rust): the toolchain and the commands; then one small
+example program (EXAMPLE, a blinker on the lab's board.rs) taken apart line
+by line, one slide per Rust concept with the example kept on the left; then a
+tour of board.rs and main.rs, without giving away the solutions. Editable PPTX
+built with python-pptx, with speaker notes. Every code line on the slides was
+compiled with rustc 1.99 for thumbv6m-none-eabi inside the frame and the
+example was run in Wokwi; serial output and compiler messages are the real
+ones (shortened).
 The helpers are the same as in lab2_micropython_intro.py.
 
-    make lab2-rust-intro    (= python tools/lab2_rust_intro.py [out.pptx])
+    make lab2-intro    (= python tools/lab2_rust_intro.py [out.pptx])
 """
 import re
 import sys
@@ -318,7 +321,7 @@ def code(slide, x, y, w, h, src, size=15, fill=VIOLET_TINT, highlight=None, titl
 # ---- slide frames --------------------------------------------------------------
 def footer(slide, dark=False):
     c = VIOLET_LIGHT if dark else GRAY
-    text(slide, 0.6, SH - 0.45, 8, 0.3, "Embedded Computing · Lab 2 · Rust in 20 minutes",
+    text(slide, 0.6, SH - 0.45, 8, 0.3, "Embedded Computing · Lab 2 · Rust step by step",
          size=10, color=c, name="footer")
     text(slide, SW - 1.6, SH - 0.45, 1.0, 0.3, str(slide_no), size=10, color=c,
          align=PP_ALIGN.RIGHT, name="slide number")
@@ -437,8 +440,9 @@ def table(slide, x, y, w, rows, col_w, size=14, row_h=0.42, header_fill=VIOLET, 
 # 1  Title
 # =================================================================================
 s = dark_slide(notes="""
-Goal of these 15-20 minutes: you can read main.rs of lab task 2, know the few commands you need,
-and know which Rust concept each TODO needs. You have seen C; Rust is new.
+Goal of this introduction (about 45 minutes): you can read main.rs of lab task 2, know the few commands
+you need, and know which Rust concept each TODO needs. You have seen C; Rust is new. The core is one small
+example program that we take apart line by line, one slide per concept.
 
 The slides follow the frame in Lab/2-programming/rust. Every code line on the slides was compiled
 for the Pico (thumbv6m-none-eabi) inside this frame, and the compiler messages are the real ones,
@@ -446,8 +450,8 @@ only shortened.
 """)
 box(s, 0.9, 0.8, 3.3, 1.05, fill=WHITE, radius=0.12)
 s.shapes.add_picture(str(LOGO), Inches(1.1), Inches(0.98), height=Inches(0.7))
-text(s, 0.9, 2.45, 9.5, 1.2, "Rust in 20 Minutes", size=54, bold=True, color=WHITE)
-text(s, 0.9, 3.55, 9.5, 0.8, "Commands, concepts and code of the ET1 robot frame",
+text(s, 0.9, 2.45, 9.5, 1.2, "Rust Step by Step", size=54, bold=True, color=WHITE)
+text(s, 0.9, 3.55, 9.5, 0.8, "One example, sixteen concepts, and the ET1 robot frame",
      size=24, color=RGBColor(0x99, 0xDD, 0xFD))
 text(s, 0.9, 4.6, 9, 0.5, "Embedded Computing · Master · Introduction to lab task 2",
      size=16, color=VIOLET_LIGHT)
@@ -469,19 +473,19 @@ need. Second: read main.rs and know the Rust concepts behind each TODO. Third: u
 compiler tells you. In Rust most mistakes are found at compile time, not on the robot, so reading
 compiler messages is the main skill.
 
-Timing: about 4 minutes toolchain, 10 minutes concepts, 4 minutes tour through board.rs and main.rs,
-then the errors and the cheat sheet as a reference for the lab.
+Timing: about 5 minutes toolchain, 30 minutes for the example and its sixteen concepts, 7 minutes tour
+through board.rs and main.rs, then the errors and the cheat sheet as a reference for the lab.
 """)
 card(s, 0.6, 1.6, 3.85, 2.9, "Build and run", "rustup, cargo build --release, Wokwi: Start Simulator. Know which file Wokwi loads.", icon="1")
-card(s, 4.74, 1.6, 3.85, 2.9, "Read main.rs", "struct App, enum Side, match, traits, Result: the ten concepts behind the TODOs.", icon="2")
+card(s, 4.74, 1.6, 3.85, 2.9, "Read main.rs", "One example, line by line: sixteen concepts from let to borrowing and traits.", icon="2")
 card(s, 8.88, 1.6, 3.85, 2.9, "Understand the compiler", "Most mistakes stop the build. The message says where, why and often how to fix it.", icon="3")
-steps = [("Toolchain", "rustup, cargo,\nproject files", 4), ("Concepts", "ten Rust concepts\nwith ET1 code", 10),
-         ("Tour", "board.rs, main.rs,\nyour TODOs", 4), ("Reference", "errors,\ncheat sheet", 2)]
+steps = [("Toolchain", "rustup, cargo,\nproject files", 5), ("Concepts", "one example, sixteen concepts,\none slide each", 30),
+         ("Tour", "board.rs, main.rs,\nyour TODOs", 7), ("Ref.", "errors,\ncheat sheet", 3)]
 x = 0.6
 for i, (h, d, m) in enumerate(steps):
-    w_ = 12.13 * m / 20
+    w_ = 12.13 * m / 45
     b = box(s, x, 5.0, w_ - 0.08, 0.5, fill=VIOLET if i % 2 == 0 else CYAN, radius=0.2)
-    shape_text(b, f"{h} · {m} min" if m > 2 else f"{h}", size=14, color=WHITE, bold=True)
+    shape_text(b, f"{h} · {m} min" if m >= 7 else f"{h}", size=14, color=WHITE, bold=True)
     text(s, x, 5.58, w_ - 0.1, 0.7, d, size=12, color=GRAY, align=PP_ALIGN.CENTER)
     x += w_
 
@@ -567,387 +571,851 @@ side2 = box(s, 10.8, 4.81, 1.93, 1.58, fill=CYAN_TINT, line=CYAN_DARK, radius=0.
 shape_text(side2, "cortex-m-rt\n#[entry], start-up\npanic-halt", size=12, color=CYAN_DARK)
 
 # =================================================================================
-# Section: concepts
+# Part 1: one example, line by line
 # =================================================================================
-section("Part 1: Concepts", "Ten things the TODOs need", [(1, "no_std, #[entry], loop"), (2, "let and mut"),
-        (3, "Types and as"), (4, "struct, impl, &mut self"), (5, "Borrowing"), (6, "enum and match"),
-        (7, "Traits and use"), (8, "Result and unwrap"), (9, "if, while, for, ranges"), (10, "writeln! and time")],
-        notes="Ten concepts, each with a piece of the ET1 frame. The circled numbers come back on the tour slide: which task needs which concept.")
-
-# =================================================================================
-# 5  no_std / entry
-# =================================================================================
-s = content_slide("A program without an operating system", 1, notes="""
-The first lines of main.rs. #![no_std]: no standard library, because std needs an operating system
-for files, threads, heap and println!. What remains is core: numbers, Option, Result, iterators,
-formatting. #![no_main]: there is no normal main that an OS calls.
-
-Instead cortex-m-rt provides the reset handler. After reset it initialises RAM (copies .data, zeroes .bss)
-and jumps into the function marked #[entry].
-
-The return type ! ("never") means: this function never returns. The compiler checks that: without the
-endless loop at the end the build fails. Where would a microcontroller program return to?
-
-Attributes: #![...] with ! applies to the whole crate, #[...] to the next item.
-""")
-code(s, 0.6, 1.55, 7.4, 5.0, """#![no_std]       // no standard library: only core
-#![no_main]      // no normal main(): cortex-m-rt starts us
-
-use panic_halt as _;   // a panic stops the Pico
-use rp_pico::entry;    // the #[entry] attribute
-
+# The running example. It was compiled inside the frame (src/main.rs replaced by
+# this text, board.rs unchanged) and run in Wokwi; the serial output and every
+# compiler message on the concept slides are real (shortened). The messages come
+# from one-line changes of this file, so their line numbers match the slides.
+EXAMPLE = r"""#![no_std]
+#![no_main]
+mod board;
+use board::Board;
+use core::fmt::Write;
+use embedded_hal::digital::StatefulOutputPin;
+use panic_halt as _;
+use rp_pico::entry;
+#[derive(Clone, Copy)]
+enum Mode { Slow, Fast }
+struct Blinker { b: Board, count: u32 }
+impl Blinker {
+    fn blink(&mut self, mode: Mode, times: u8) {
+        let half: u32 = match mode {
+            Mode::Slow => 500,
+            Mode::Fast => 100,
+        };
+        for _ in 0..times {
+            self.b.led.toggle().unwrap();
+            self.b.delay_ms(half);
+            self.count += 1;
+        }
+        let t = self.b.millis() as f32 / 1000.0;
+        writeln!(self.b.uart, "{} toggles, {t:.1} s\r",
+                 self.count).unwrap();
+    }
+}
 #[entry]
-fn main() -> ! {       // ! = never returns
-    let mut app = App { b: Board::init() };
-    app.stop();
-    loop {             // endless loop: the whole firmware
-        match TASK { 2 => app.task2(), _ => {} }
-        app.b.delay_ms(1);
+fn main() -> ! {
+    let mut app = Blinker { b: Board::init(), count: 0 };
+    let mut mode = Mode::Slow;
+    loop {
+        app.blink(mode, 4);
+        if app.b.button_down() { mode = Mode::Fast; }
     }
-}""", size=15, highlight={7, 8, 11}, title="main.rs (shortened)")
-flowc = [("Reset", LIGHTGRAY, TEXT), ("cortex-m-rt:\nRAM init", CYAN_TINT, CYAN_DARK), ("#[entry] main()", VIOLET, WHITE),
-         ("Board::init()", VIOLET_TINT, VIOLET), ("loop { … }", VIOLET, WHITE)]
-y = 1.55
-for h, f, fc in flowc:
-    b = box(s, 8.5, y, 4.23, 0.72, fill=f, radius=0.12)
-    shape_text(b, h, size=15, color=fc, bold=True)
-    if y > 1.6:
-        pass
-    y += 0.97
-    if h != "loop { … }":
-        line(s, 10.615, y - 0.25, 10.615, y - 0.02, color=GRAY, width=2, arrow=True)
-text(s, 8.5, 6.4, 4.23, 0.5, "#![…] applies to the crate, #[…] to the next item", size=12, color=GRAY)
+}"""
+EX_LINES = EXAMPLE.split("\n")
+assert len(EX_LINES) == 36
+FOLD_LABEL = {(1, 8): "#![no_std]  #![no_main]  mod  use …", (14, 25): "body of blink()"}
+SERIAL = """→4 toggles, 2.0 s
+→8 toggles, 4.0 s
+→12 toggles, 6.0 s
+→16 toggles, 6.4 s
+→20 toggles, 6.8 s"""
+ERR_FILL = RGBColor(0xFB, 0xEE, 0xEE)
+WARN_FILL = RGBColor(0xFF, 0xF6, 0xE5)
 
-# =================================================================================
-# 6  let and mut
-# =================================================================================
-s = content_slide("Variables: immutable unless you say mut", 2, notes="""
-let creates a variable. By default it cannot be changed. That is the opposite of C, where you add const;
-in Rust you add mut when a variable must change. The compiler error on the right is the real one:
-it shows the first assignment, the second one and the fix.
 
-Shadowing: a new let with the same name creates a NEW variable that hides the old one. Useful when a
-value is cleaned up step by step - for example a parameter that you limit to a range; after that line the
-old, unlimited value cannot be used by mistake any more. TODO 1a asks for exactly this.
+def blend(c, bg, a):
+    """mix colour c with bg, a = share of bg"""
+    return RGBColor(*(round(c[i] * (1 - a) + bg[i] * a) for i in range(3)))
 
-const is a constant known at compile time, with a type and in capitals: TASK in main.rs.
+
+def example_code(slide, hl=(), fold=((1, 8),), x=0.6, y=1.45, w=6.0, h=5.5, rows=None, title=None):
+    """the running example with its line numbers. hl: highlighted lines, all others are
+    dimmed (if hl is given); fold: ranges (first, last) shown as one grey line; rows: only
+    this range of lines (for the two-column overview)."""
+    first, last = rows or (1, len(EX_LINES))
+    disp, n = [], first
+    while n <= last:
+        f = next((r for r in fold if r[0] == n), None)
+        if f:
+            disp.append((None, f))
+            n = f[1] + 1
+        else:
+            disp.append((n, EX_LINES[n - 1]))
+            n += 1
+    box(slide, x, y, w, h, fill=VIOLET_TINT, radius=0.04, name="example background")
+    pad = 0.16
+    top = y + pad + (0.28 if title else 0)
+    if title:
+        text(slide, x + pad, y + 0.08, w - 2 * pad, 0.28, title, size=11, color=GRAY, bold=True)
+    longest = max(len(t) for num, t in disp if num is not None) + 3
+    size = min(13.0, (w - 2 * pad) * 72 / (longest * 0.6), (h - (top - y) - pad) * 72 / (len(disp) * 1.18))
+    size = int(size * 2) / 2
+    lh = size * 1.18 / 72
+    for i, (num, t) in enumerate(disp):
+        if num is not None and num in hl:
+            box(slide, x + 0.05, top + i * lh - 0.01, w - 0.1, lh + 0.02, fill=CYAN_TINT,
+                shape=MSO_SHAPE.RECTANGLE, name="highlight")
+            box(slide, x + 0.05, top + i * lh - 0.01, 0.06, lh + 0.02, fill=CYAN,
+                shape=MSO_SHAPE.RECTANGLE, name="highlight mark")
+    tb = slide.shapes.add_textbox(Inches(x + pad), Inches(top), Inches(w - 2 * pad), Inches(len(disp) * lh + 0.05))
+    tb.name = "example code"
+    tf = tb.text_frame
+    tf.word_wrap = False
+    tf.margin_left = tf.margin_right = tf.margin_top = tf.margin_bottom = 0
+    for i, (num, t) in enumerate(disp):
+        p = tf.paragraphs[0] if i == 0 else tf.add_paragraph()
+        if num is None:
+            a, b = t
+            runs = [(f"{a:>2} ", GRAY, False, False),
+                    (f"⋯ lines {a}–{b}: {FOLD_LABEL.get(t, '')}", GRAY, False, True)]
+        else:
+            dim = bool(hl) and num not in hl
+            runs = [(f"{num:>2} ", GRAY if not dim else blend(GRAY, VIOLET_TINT, 0.5), False, False)]
+            for s_, color, bold, italic in code_runs(t) or [(" ", TEXT, False, False)]:
+                runs.append((s_, blend(color, VIOLET_TINT, 0.6) if dim else color, bold and not dim, italic))
+        for s_, color, bold, italic in runs:
+            r = p.add_run()
+            r.text = s_
+            r.font.name = MONO
+            r.font.size = Pt(size)
+            r.font.color.rgb = color
+            r.font.bold = bold
+            r.font.italic = italic
+        pPr = p._p.get_or_add_pPr()
+        lnSpc = pPr.makeelement(qn("a:lnSpc"), {})
+        lnSpc.append(lnSpc.makeelement(qn("a:spcPts"), {"val": str(int(size * 1.18 * 100))}))
+        pPr.insert(0, lnSpc)
+
+
+RX, RW = 6.85, 5.88          # right column of the concept slides
+
+
+def rich(s, size=None):
+    """`code` in backticks becomes a monospace run"""
+    runs = []
+    for i, part in enumerate(s.split("`")):
+        if not part:
+            continue
+        if i % 2:
+            opt = {"font": MONO, "color": VIOLET_DARK}
+            if size:
+                opt["size"] = size - 1
+            runs.append((part, opt))
+        else:
+            runs.append((part, {"size": size} if size else {}))
+    return runs
+
+
+def concept(num, title, hl, notes, fold=((1, 8),)):
+    s = content_slide(title, num, notes)
+    example_code(s, hl, fold)
+    return s
+
+
+def lead(s, txt, y=1.45, h=0.75, size=17):
+    text(s, RX, y, RW, h, [rich(txt)], size=size, bold=True, color=VIOLET)
+
+
+def explain(s, y, h, items, size=14, space_after=5):
+    tb = bullets(s, RX, y, RW, h, [], size=size, space_after=space_after)
+    tf = tb.text_frame
+    for i, item in enumerate(items):
+        level = 1 if item.startswith("  ") else 0
+        p = tf.paragraphs[0] if i == 0 else tf.add_paragraph()
+        for s_, opt in rich(item.strip()):
+            r = p.add_run()
+            r.text = s_
+            r.font.name = opt.get("font", FONT)
+            r.font.size = Pt(size - 2 * level - (1 if opt.get("font") == MONO else 0))
+            r.font.color.rgb = opt.get("color", TEXT)
+        p.space_after = Pt(space_after)
+        pPr = p._p.get_or_add_pPr()
+        pPr.set("marL", str(Inches(0.24 + 0.3 * level)))
+        pPr.set("indent", str(-Inches(0.22)))
+        buClr = pPr.makeelement(qn("a:buClr"), {})
+        buClr.append(buClr.makeelement(qn("a:srgbClr"), {"val": "00A9CE" if level == 0 else "9B7DD4"}))
+        pPr.append(buClr)
+        pPr.append(pPr.makeelement(qn("a:buFont"), {"typeface": "Arial"}))
+        pPr.append(pPr.makeelement(qn("a:buChar"), {"char": "•" if level == 0 else "–"}))
+    return tb
+
+
+def err(s, y, h, src, title="cargo build", warn=False, size=11, bottom=6.1):
+    """compiler message, bottom-aligned above the lab strip; y and h are ignored, the height
+    follows from the number of lines (keep them <= 58 characters)"""
+    lines = src.strip("\n").split("\n")
+    for l in lines:
+        if len(l) > 58:
+            print(f"WARNING slide {slide_no}: compiler line too long: {l}")
+    h = 0.36 + (0.3 if title else 0) + len(lines) * size * 1.18 / 72 + 0.06
+    code(s, RX, bottom - h, RW, h, src, size=size, lang="out", fill=WARN_FILL if warn else ERR_FILL, title=title)
+
+
+def snippet(s, y, h, src, title=None, size=13, x=RX, w=RW):
+    code(s, x, y, w, h, src, size=size, title=title)
+
+
+def lab(s, txt, y=6.22, h=0.68):
+    b = box(s, RX, y, RW, h, fill=CYAN_TINT, radius=0.08, name="in the lab")
+    text(s, RX + 0.15, y + 0.06, RW - 0.3, h - 0.12, [[("In the lab: ", {"bold": True, "color": CYAN_DARK})] + rich(txt)],
+         size=13, anchor=MSO_ANCHOR.MIDDLE)
+
+
+GROUPS = [("A", "Program structure", (1, 2, 3)), ("B", "Variables and types", (4, 5)),
+          ("C", "Own types: enum, struct", (6, 7, 8, 9)), ("D", "Ownership and borrowing", (10, 11)),
+          ("E", "Library: traits, Result, macros", (12, 13, 14)), ("F", "Control flow and time", (15, 16))]
+CONCEPTS = [(1, "Attributes", "1, 2, 9, 28"), (2, "mod and use", "3 – 8"), (3, "main() -> ! and loop", "28 – 36"),
+            (4, "let and mut", "14, 23, 30, 31, 34"), (5, "Types and as", "11, 13, 14, 23"),
+            (6, "enum", "9, 10, 15, 16, 31, 34"), (7, "match", "14 – 17"), (8, "struct", "11, 30"),
+            (9, "impl, methods, self", "12, 13, 19 – 21, 33"), (10, "Ownership and move", "9, 30, 33"),
+            (11, "Borrowing: & and &mut", "13, 19, 20, 33, 34"), (12, "Traits", "5, 6, 19, 24"),
+            (13, "Result and unwrap()", "7, 19, 25"), (14, "Macros: writeln!", "24, 25"),
+            (15, "for, ranges, if", "18, 34"), (16, "Time and blocking", "20, 23, 33, 34")]
+
+section("Part 1: Concepts", "One example, line by line", [(g, name) for g, name, _ in GROUPS],
+        notes="""
+Part 1 follows one small program from top to bottom. It is not one of the lab tasks, but it uses the same
+board.rs, the same Wokwi circuit and every Rust concept the TODOs need. Each concept gets its own slide;
+the program stays on the left, the lines that matter are highlighted, the explanation is on the right.
+
+Sixteen concepts in six groups: how a program is put together, variables and types, own types,
+ownership and borrowing (the part of Rust that has no equivalent in C), the library side (traits, Result,
+macros), and control flow with time. This takes longer than the rest, but after it main.rs of the frame
+contains nothing new.
 """)
-code(s, 0.6, 1.55, 6.2, 3.3, """const TASK: u8 = 2;      // compile time, type required
 
-let start = self.b.millis(); // immutable
-let mut count = 0;           // may change
-count += 1;
+# ---------------------------------------------------------------------------------
+# the example as a whole
+# ---------------------------------------------------------------------------------
+s = content_slide("The example: a blinker with two speeds", notes="""
+The whole program, 36 lines. It uses the board.rs of the lab frame unchanged: replace src/main.rs by this
+text and it builds and runs in the same Wokwi circuit. Read it once from top to bottom before we take it apart.
 
-let raw = 150;
-let raw = raw.min(100);      // shadowing: new raw""", size=15, highlight={3, 4, 8})
-code(s, 7.1, 1.55, 5.63, 3.3, """!error[E0384]: cannot assign twice to
-!   immutable variable `speed`
-118 |  let speed = 50;
-    |      ----- first assignment
-119 |  speed = 60;
-    |  ^^^^^^^^^^ cannot assign twice
-?help: consider making this binding mutable
-?118 |  let mut speed = 50;""", size=13, lang="out", fill=RGBColor(0xFB, 0xEE, 0xEE), title="cargo build")
-card(s, 0.6, 5.1, 3.9, 1.65, "let", "immutable: the compiler guarantees it never changes", size=14)
-card(s, 4.72, 5.1, 3.9, 1.65, "let mut", "may change: counters, states, the App itself", size=14)
-card(s, 8.83, 5.1, 3.9, 1.65, "shadowing", "let x = f(x); hides the old x: no mistakes with it later", size=14)
+What it does: blink() toggles the LED four times. In the slow mode each half period is 500 ms, so one call
+takes 2 s; after each call it prints the number of toggles so far and the time since start. main() calls
+blink() over and over. If the button is down when a call ends, the mode switches to fast: 100 ms per
+toggle, 0.4 s per call.
 
-# =================================================================================
-# 7  Types and conversion
-# =================================================================================
-s = content_slide("Types: exact sizes, no hidden conversions", 3, notes="""
-Integer types say their size and sign in the name: u8 is unsigned 8 bit, i32 signed 32 bit. In the frame
-each type has a reason: the speed is i32 because it can be negative, set_duty_cycle_percent wants a u8,
-millis() returns u64 because a 64-bit microsecond counter never overflows, delay times are u32.
+The output on the right is the real serial monitor of a Wokwi run in which the button was pressed after the
+second line: three slow rounds of 2 s, then fast rounds of 0.4 s. Notice that the switch comes one round
+late - why, is concept 16.
 
-Rust never converts implicitly - not even u32 to u64, which would be safe. The error on the right is what
-you get in TODO 5a if you compare millis() with ms. The compiler even proposes the fix.
-
-as converts explicitly. Careful: as truncates and wraps silently: 300 as u8 is 44, -1 as u8 is 255. So limit
-the value first, then convert. Numbers have methods: clamp, abs, unsigned_abs, min, max.
-Literals can carry a type: 10_u8, 1.0_f32. The underscore is only a separator, 115_200 = 115200.
+Do not worry about any detail yet: every line comes back on the next slides.
 """)
-table(s, 0.6, 1.55, 6.4, [["Type", "Range", "In the frame"],
-                          ["u8", "0 … 255", "duty cycle in %, TASK"],
-                          ["i32", "±2.1 · 10⁹", "speed −100 … +100"],
-                          ["u32", "0 … 4.3 · 10⁹", "ms for delay_ms()"],
-                          ["u64", "0 … 1.8 · 10¹⁹", "self.b.millis()"],
-                          ["f32", "float, 32 bit", "trim factor"],
-                          ["bool", "true / false", "button_down()"]],
-      [1.2, 2.2, 3.0], size=14, row_h=0.45, mono_cols=(0,))
-code(s, 7.3, 1.55, 5.43, 2.5, """!error[E0308]: mismatched types
-120 | while self.b.millis() - start < ms {}
-    |       ----------------------   ^^
-    |  expected because this is `u64`
-    |              expected `u64`, found `u32`
-?help: ... ms.into()""", size=12, lang="out", fill=RGBColor(0xFB, 0xEE, 0xEE), title="cargo build")
-code(s, 7.3, 4.25, 5.43, 2.55, """let x: i32 = -150;
-let p = x.clamp(-100, 100);   // -100
-let u = p.unsigned_abs();     // 100_u32
-let d = u as u8;              // explicit
-let t = (60 as f32 * 1.1) as i32; // 66
-// careful: 300 as u8 == 44""", size=14, title="conversions")
-text(s, 0.6, 5.0, 6.4, 1.6, [[("as ", {"font": MONO, "bold": True, "color": VIOLET}),
-                              ("converts explicitly - and cuts off silently. ", {}),
-                              ("Limit first, then convert.", {"bold": True})],
-                             [("u64 – u32 ", {"font": MONO}), ("does not compile: convert one side with ", {}),
-                              ("as u64", {"font": MONO, "bold": True}), (" or ", {}), (".into()", {"font": MONO, "bold": True})]],
-     size=16, space_after=8)
+example_code(s, rows=(1, 18), fold=(), x=0.6, y=1.45, w=6.0, h=4.05, title="src/main.rs, lines 1–18")
+example_code(s, rows=(19, 36), fold=(), x=6.73, y=1.45, w=6.0, h=4.05, title="lines 19–36")
+text(s, 0.6, 5.7, 6.0, 1.25, [[("What it does: ", {"bold": True, "color": VIOLET}),
+                               ("blink() toggles the LED 4 times and prints a status line. Slow = 500 ms per toggle. "
+                                "Button down when a round ends → fast = 100 ms.", {})]], size=15)
+code(s, 6.73, 5.62, 6.0, 1.35, SERIAL.replace("\n→20 toggles, 6.8 s", ""), size=12,
+     title="serial monitor (Wokwi), button pressed after line 2")
 
-# =================================================================================
-# 8  struct and impl
-# =================================================================================
-s = content_slide("struct App: the state instead of global variables", 4, notes="""
-In C you keep the state of button_clicked in a static or global variable. Rust has no unprotected global
-mutable variables (a static mut needs unsafe), because an interrupt or a second core could change it at
-the same time. So the frame puts all state into one struct App.
-
-struct declares the fields with their types. impl App { ... } holds the functions that belong to App:
-the methods. Their first parameter is self: &self to read, &mut self to change. Inside, you reach the
-fields with self.: self.b is the Board, self.b.led the LED pin.
-
-TODO 2a: add fields to App for the previous button state and the time of the last change, and give them
-initial values where App is created in main(). Every field must get a value there - the compiler refuses
-a struct with a missing field (E0063).
+# ---------------------------------------------------------------------------------
+# concept map
+# ---------------------------------------------------------------------------------
+s = content_slide("Sixteen concepts and where they are in the example", notes="""
+The map of Part 1: each concept with the line numbers of the example where it occurs. The colours group them
+as on the section slide. Concepts 1 to 9 exist in some form in C as well - Rust only writes them differently.
+Concepts 10 and 11, ownership and borrowing, are new; take your time there. 12 to 14 are about the library
+(embedded-hal, core): they explain the many unwrap() and use lines. 15 and 16 lead directly into the tasks.
 """)
-code(s, 0.6, 1.55, 6.6, 4.9, """struct App {
-    b: Board,          // the hardware from board.rs
-    // TODO 2a: your fields, e.g.  name: bool,
-}
+gcol = {}
+for gi, (g, name, nums) in enumerate(GROUPS):
+    for n_ in nums:
+        gcol[n_] = (VIOLET_TINT, VIOLET) if gi % 2 == 0 else (CYAN_TINT, CYAN_DARK)
+for i, (n_, name, lines_) in enumerate(CONCEPTS):
+    r_, c_ = divmod(i, 4)
+    x, y = 0.6 + c_ * 3.08, 1.5 + r_ * 1.33
+    fill, col = gcol[n_]
+    box(s, x, y, 2.9, 1.18, fill=fill, radius=0.1)
+    c = box(s, x + 0.15, y + 0.17, 0.5, 0.5, fill=col, shape=MSO_SHAPE.OVAL)
+    shape_text(c, str(n_), size=15, color=WHITE, bold=True)
+    text(s, x + 0.78, y + 0.12, 2.05, 0.6, name, size=15, bold=True, color=col, anchor=MSO_ANCHOR.MIDDLE)
+    text(s, x + 0.78, y + 0.72, 2.05, 0.35, "lines " + lines_, size=12, color=GRAY)
 
-impl App {
-    fn motor(&mut self, side: Side, speed: i32) {
-        // ... self.b.in1, self.b.pwm ...
-    }
-    fn stop(&mut self) {
-        self.motor(Side::Left, 0);   // method call
-        self.motor(Side::Right, 0);
-    }
-}""", size=15, highlight={1, 6, 7})
-code(s, 7.5, 1.55, 5.23, 1.75, """let mut app = App {
-    b: Board::init(),
-    // TODO 2a: initial values
-};""", size=15, title="in main(): every field needs a value")
-table(s, 7.5, 3.55, 5.23, [["Parameter", "Meaning"],
-                           ["&self", "method may read the fields"],
-                           ["&mut self", "method may change them"],
-                           ["self.b.led", "field b, its field led"]],
-      [1.9, 3.33], size=14, row_h=0.46, mono_cols=(0,))
-text(s, 7.5, 5.55, 5.23, 1.0, "All TODO methods take &mut self: they switch pins, so they change the App.", size=15, color=GRAY)
+# ---------------------------------------------------------------------------------
+# 1  Attributes
+# ---------------------------------------------------------------------------------
+s = concept(1, "Attributes: instructions to the compiler", {1, 2, 9, 28}, fold=((14, 25),), notes="""
+An attribute is not code that runs: it tells the compiler how to treat the code. Two forms:
+#![...] with an exclamation mark applies to the whole crate (the whole program) and stands at the very top;
+#[...] without it applies to the one item that follows.
 
-# =================================================================================
-# 9  Borrowing
-# =================================================================================
-s = content_slide("Borrowing: one writer at a time", 5, notes="""
-The core rule of Rust: a value has one owner. Others may borrow it: either any number of readers (&)
-OR exactly one writer (&mut) at the same time - never both. The compiler checks this before the program
-runs, so there are no dangling pointers and no data races. This is the E0502 example from the lecture
-chapter Programming.
+Line 1, #![no_std]: no standard library. The standard library std needs an operating system: files,
+threads, heap memory, the terminal for println!. On the Pico there is none. What remains is core: integer
+and float types, Option, Result, iterators, text formatting - everything that needs no OS. The error on the
+right is what you get if you use println! anyway.
 
-In the lab you meet it like this: you keep a &mut reference to a field (here the LED) and then call a
-method with &mut self while the reference is still used. self.stop() could change the LED as well, so the
-compiler refuses. The fix is almost always: use the field directly where you need it, e.g.
-self.b.led.toggle() after self.stop(), instead of keeping a reference across another call.
+Line 2, #![no_main]: there is no normal main() that an operating system calls with argc/argv. The start-up
+code comes from the crate cortex-m-rt; it calls the function marked with #[entry] (line 28, concept 3).
 
-Moving: Board::init() can be called only once - Peripherals::take() hands out the registers only once.
-The Board then belongs to App, and you reach it only through self.b.
+Line 9, #[derive(Clone, Copy)]: the compiler writes code for the enum on the next line, here the code to
+copy a Mode. Why that matters: concept 10.
+
+You will also meet #![allow(...)] in the frame: it switches off warnings, here those of the empty functions.
 """)
-code(s, 0.6, 1.55, 6.7, 2.25, """let led = &mut self.b.led;  // borrow 1: &mut
-self.stop();                // borrow 2: &mut self
-led.toggle().unwrap();      // borrow 1 used again""", size=15, title="does not compile", fill=RGBColor(0xFB, 0xEE, 0xEE))
-code(s, 0.6, 4.0, 6.7, 2.7, """!error[E0499]: cannot borrow `*self` as mutable
-!   more than once at a time
-118 | let led = &mut self.b.led;
-    |           --------------- first mutable borrow
-119 | self.stop();
-    | ^^^^ second mutable borrow occurs here
-120 | led.toggle().unwrap();
-    | --- first borrow later used here""", size=13, lang="out", fill=RGBColor(0xFB, 0xEE, 0xEE), title="cargo build")
-card(s, 7.6, 1.55, 5.13, 2.45, "The rule", ["many readers  &T", "or one writer  &mut T", "never both at the same time"], size=16, icon="!")
-code(s, 7.6, 4.2, 5.13, 1.35, """self.stop();
-self.b.led.toggle().unwrap(); // fine""", size=14, title="fix: use the field where you need it")
-text(s, 7.6, 5.75, 5.13, 1.0, "Checked at compile time: no dangling pointers, no data races, no run-time cost.", size=14, color=GRAY)
+lead(s, "Attributes control the compiler. They do not run.")
+explain(s, 2.15, 2.55, [
+    "`#![…]` applies to the whole crate, `#[…]` to the next item",
+    "`#![no_std]` (1): no standard library – there is no OS for files, threads, heap or `println!`. Only `core` remains: numbers, `Option`, `Result`, formatting",
+    "`#![no_main]` (2): no `main()` called by an OS; the start-up code of cortex-m-rt calls the `#[entry]` function (28)",
+    "`#[derive(Clone, Copy)]` (9): the compiler generates code for the next item (concept 10)",
+])
+err(s, 4.85, 1.2, """!error: cannot find macro `println` in this scope
+24 |         println!("{} toggles", self.count);
+   |         ^^^^^^^""", title="cargo build: println! without std")
+lab(s, "main.rs starts with the same two lines, plus `#![allow(…)]` that silences the warnings of the empty frame.")
 
-# =================================================================================
-# 10  enum and match
-# =================================================================================
-s = content_slide("enum Side and match: every case handled", 6, notes="""
-An enum is a type with a fixed set of values. Side has exactly two: Side::Left and Side::Right.
-motor(Side::Left, 50) is easier to read than motor(0, 50), and the compiler refuses a plain number.
+# ---------------------------------------------------------------------------------
+# 2  mod and use
+# ---------------------------------------------------------------------------------
+s = concept(2, "mod and use: modules, crates and paths", {3, 4, 5, 6, 7, 8}, fold=((14, 25),), notes="""
+Line 3, mod board; - compile the file src/board.rs as the module board. A module is a namespace; what is
+inside is private unless marked pub. board.rs declares pub struct Board, pub fn init() and pub fields, so
+main.rs can use them; the timer field is not pub, so main.rs can only use it through millis() and delay_ms().
 
-match compares a value with patterns, one arm per case, written pattern => expression. match must be
-exhaustive: if you forget Side::Right, the build fails with E0004 and names the missing case. In motor()
-you use a match on side to select in1/in2 or in3/in4 and channel_a or channel_b (TODO 1b, 1c).
+Paths: :: separates the parts of a path, like / in a file path: crate or module, then the item.
+board::Board is the struct Board in the module board. core::fmt::Write is the trait Write in the module fmt
+of the crate core. Crates are the libraries from Cargo.toml; a hyphen in the crate name becomes an underscore
+in the code: rp-pico is rp_pico.
 
-match on numbers, like on TASK in main(), needs the catch-all _ because a u8 has 256 values.
-match is an expression: it has a value, so you can write let x = match ... { ... };
+use only creates a short name. After line 4 you can write Board instead of board::Board. Lines 5 and 6
+import traits - that is not only a short name, it makes their methods usable (concept 12).
 
-derive(Clone, Copy, PartialEq) lets the compiler generate: copying a Side like a number, and ==.
+Line 7, use panic_halt as _; - as renames an import; _ means "no name at all". We need the crate only for its
+side effect: it defines what happens on a panic (stop in an endless loop). Without any panic handler a
+no_std program does not link.
+
+The error on the right: line 4 commented out. The compiler even names the missing use line.
 """)
-code(s, 0.6, 1.55, 6.2, 2.4, """#[derive(Clone, Copy, PartialEq)]
-enum Side {
-    Left,
-    Right,
-}""", size=15)
-code(s, 0.6, 4.15, 6.2, 2.6, """match side {
-    Side::Left => { /* in1, in2, channel_a */ }
-    Side::Right => { /* in3, in4, channel_b */ }
-}
-match TASK { 2 => app.task2(), 3 => app.task3(),
-             _ => {} }      // _ = every other value""", size=14, highlight={1, 2, 3})
-code(s, 7.1, 1.55, 5.63, 2.6, """!error[E0004]: non-exhaustive patterns:
-!   `Side::Right` not covered
-119 | match side { Side::Left => {} }
-    |       ^^^^ pattern `Side::Right`
-    |            not covered
-?help: ... Side::Right => todo!()""", size=13, lang="out", fill=RGBColor(0xFB, 0xEE, 0xEE), title="cargo build")
-card(s, 7.1, 4.4, 5.63, 2.35, "match vs. switch in C", ["no break, no fall-through", "must cover every case", "is an expression: let x = match …"], size=15)
+lead(s, "`mod` includes a file as a module, `use` gives an item a short name.")
+explain(s, 2.15, 2.2, [
+    "`mod board;` (3): src/board.rs becomes module `board`; only `pub` items are visible outside",
+    "`::` separates path parts: crate → module → item, e.g. `core::fmt::Write`",
+    "`use board::Board;` (4): from now on `Board` is enough",
+    "`use panic_halt as _;` (7): linked only for its effect, the panic handler",
+    "Crates come from Cargo.toml: `rp-pico` is `rp_pico` in code",
+], size=13.5)
+err(s, 4.9, 1.2, """!error[E0433]: cannot find type `Board` in this scope
+30 | let mut app = Blinker { b: Board::init(), count: 0 };
+   |                            ^^^^^ undeclared type
+?help: consider importing this struct
+?    use crate::board::Board;""", title="cargo build: line 4 missing", size=11)
+lab(s, "the frame has all `use` lines you need. `cargo doc --open` shows what each crate offers.")
 
-# =================================================================================
-# 11  Traits and use
-# =================================================================================
-s = content_slide("Traits: methods you must bring into scope", 7, notes="""
-A trait is an interface: a set of methods that a type promises to have. embedded-hal defines the traits
-OutputPin (set_high, set_low, set_state), StatefulOutputPin (toggle, is_set_high), InputPin (is_low) and
-SetDutyCycle (set_duty_cycle_percent). The rp2040 HAL implements them for its pins and PWM channels.
+# ---------------------------------------------------------------------------------
+# 3  main() -> ! and loop
+# ---------------------------------------------------------------------------------
+s = concept(3, "fn main() -> ! and loop: a program that never ends", {28, 29, 32, 35}, notes="""
+fn defines a function: name, parameters in parentheses with their types, then -> and the return type.
+Without -> the function returns (), the empty value, comparable to void in C.
 
-Trait methods can only be called if the trait is imported with use. That is why main.rs has the use lines
-at the top. If one is missing, you get E0599 "no method named set_high" - and the compiler names the trait
-you need to import. The frame already imports all you need.
+The return type of main is !, spoken "never": the function never returns. Where should a firmware return to?
+There is no operating system that could take over. The compiler checks the promise: if main could reach its
+end, the build fails - the error on the right is what you get without the loop.
 
-writeln! works on the UART because the UART implements core::fmt::Write - also a trait.
+loop { ... } is the endless loop, like while (1) in C. It can be left with break; here it never is.
+
+#[entry] (line 28) marks the function that runs after reset. The sequence: reset, the start-up code of
+cortex-m-rt copies the initial values of static variables to RAM and zeroes the rest, then calls main.
+main sets up the hardware once (line 30, Board::init) and then stays in the loop forever. Everything the Pico
+does happens inside this loop.
 """)
-table(s, 0.6, 1.55, 7.0, [["Trait (use …)", "Methods", "On"],
-                          ["digital::OutputPin", "set_high() set_low() set_state()", "led, in1 … in4"],
-                          ["digital::StatefulOutputPin", "toggle() is_set_high()", "led"],
-                          ["digital::InputPin", "is_low() is_high()", "button (board.rs)"],
-                          ["pwm::SetDutyCycle", "set_duty_cycle_percent(u8)", "pwm.channel_a / _b"],
-                          ["core::fmt::Write", "used by writeln!()", "uart"]],
-      [2.75, 2.75, 1.5], size=11, row_h=0.5, mono_cols=(0, 1))
-code(s, 0.6, 4.75, 7.0, 2.0, """use embedded_hal::digital::{OutputPin, StatefulOutputPin};
-use embedded_hal::pwm::SetDutyCycle;
-use core::fmt::Write;""", size=14, title="main.rs: already there")
-code(s, 7.9, 1.55, 4.83, 3.6, """!error[E0599]: no method named
-!  `set_high` found for struct `Pin`
-!  in the current scope
-118 | self.b.led.set_high();
-    |            ^^^^^^^^
-= help: items from traits can only be
-  used if the trait is in scope
-?+ use embedded_hal::digital::OutputPin;""", size=12, lang="out", fill=RGBColor(0xFB, 0xEE, 0xEE), title="without the use line")
-text(s, 7.9, 5.4, 4.83, 1.3, "A trait is an interface. embedded-hal's traits are the same on every chip: your motor() would run on an STM32 as well.", size=14, color=GRAY)
+lead(s, "A firmware never returns: `main` has the return type `!` (never) and ends in `loop`.")
+explain(s, 2.2, 1.75, [
+    "`fn name(param: Type) -> Type { … }`; no `->` means it returns `()` (like `void`)",
+    "`!` = never returns. The compiler checks it: without the loop the build fails",
+    "`loop { … }` = endless loop, like `while (1)`; `break` would leave it",
+    "`#[entry]` (28): the function the start-up code calls after reset",
+])
+flowc = [("Reset", LIGHTGRAY, TEXT), ("RAM init", CYAN_TINT, CYAN_DARK), ("main()", VIOLET, WHITE),
+         ("Board::init()", VIOLET_TINT, VIOLET), ("loop {…}", VIOLET, WHITE)]
+fx = RX
+for i, (h_, f, fc) in enumerate(flowc):
+    bw_ = 1.0 if i != 3 else 1.32
+    b = box(s, fx, 3.85, bw_, 0.45, fill=f, radius=0.12)
+    shape_text(b, h_, size=11, color=fc, bold=True)
+    if i < len(flowc) - 1:
+        line(s, fx + bw_ + 0.02, 4.075, fx + bw_ + 0.12, 4.075, color=GRAY, width=1.5, arrow=True)
+    fx += bw_ + 0.14
+err(s, 4.75, 1.3, """!error[E0308]: mismatched types
+28 | #[entry] -------- implicitly returns `()` as its body
+   |          has no tail or `return` expression
+29 | fn main() -> ! {
+   |              ^ expected `!`, found `()`""", title="cargo build: loop removed", size=11)
+lab(s, "the frame's `main()` sets up `App` and calls your task about every millisecond from its loop.")
 
-# =================================================================================
-# 12  Result and unwrap
-# =================================================================================
-s = content_slide("Result: errors are values", 8, notes="""
-Rust has no exceptions and no error codes that you can ignore by accident. A function that can fail
-returns Result<T, E>: either Ok(value) or Err(error). The pin methods and writeln! return a Result.
+# ---------------------------------------------------------------------------------
+# 4  let and mut
+# ---------------------------------------------------------------------------------
+s = concept(4, "let and mut: variables are immutable by default", {14, 23, 30, 31, 34}, notes="""
+let creates a variable and gives it its first value. By default the variable can never change. If you want
+to change it later, you say so with mut. That is the opposite of C, where everything can change unless you
+write const.
 
-unwrap() takes the value out of Ok - and panics on Err. With panic-halt a panic stops the Pico in an
-endless loop: the robot freezes, no message. On the RP2040 setting a pin cannot fail (the error type is
-Infallible), so unwrap() is fine there. let _ = ... says "I ignore this result on purpose".
+In the example: t in line 23 is computed once and only read: plain let. mode in line 31 gets a new value in
+line 34, so it needs mut. app in line 30 is mut as well, although we never assign a new Blinker to it: blink()
+changes the field count inside it, and changing any part of a value needs mut, too.
 
-If you neither use nor ignore a Result, the compiler warns: unused Result that must be used. A warning
-does not stop the build, but take it seriously.
+The error on the right: mut removed in line 31. Read it from top to bottom: the code E0384, the sentence,
+the first assignment marked with ----, the second with ^^^, and the help with the exact fix. Most Rust
+compiler messages look like this.
 
-Option<T> is the sibling: Some(value) or None - Rust has no null. In the frame it appears once:
-UartConfig::new(..., None, ...) means "no parity".
+Type inference: you rarely have to write types. t is f32 because the right-hand side is f32; mode is a Mode.
+Where the compiler cannot know or you want to be explicit, write it after a colon: let half: u32 (line 14).
+
+Shadowing: a new let with the same name creates a new variable that hides the old one. let speed =
+speed.clamp(-100, 100); - after this line only the limited value exists, you cannot use the raw one by mistake.
 """)
-code(s, 0.6, 1.55, 6.4, 2.65, """writeln!(self.b.uart, "LED on\\r").unwrap();
-self.b.in1.set_high().unwrap();
-let _ = self.b.in2.set_low();    // ignore on purpose
+lead(s, "`let` creates a variable. It can only change if you write `let mut`.")
+explain(s, 2.2, 2.3, [
+    "`let t = …` (23): computed once, only read",
+    "`let mut mode` (31): line 34 assigns a new value. `app` (30) is `mut` because `blink()` changes its field `count`",
+    "Opposite of C: there everything changes unless `const`; here nothing changes unless `mut`",
+    "Type inference: `t` is `f32`, `mode` is `Mode`. Explicit: `let half: u32` (14)",
+    "Shadowing: `let x = x.min(100);` – a new `x` hides the old one",
+])
+err(s, 4.62, 1.5, """!error[E0384]: cannot assign twice to immutable variable
+31 |     let mode = Mode::Slow;
+   |         ---- first assignment to `mode`
+34 | if app.b.button_down() { mode = Mode::Fast; }
+   |                          ^^^^^^^^^^^^^^^^^
+?help: consider making this binding mutable:  let mut mode""", title="cargo build: mut removed in line 31", size=11)
+lab(s, "TODO 1a: shadow the parameter: `let speed = speed.clamp(…);`. `App` is `let mut app`.")
 
-// Result<T, E> = Ok(value) or Err(error)
-// Option<T>    = Some(value) or None""", size=15, highlight={1, 3})
-code(s, 7.3, 1.55, 5.43, 2.65, """!warning: unused `Result` that must be used
-118 | writeln!(self.b.uart, "LED on\\r");
-    | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-?help: use `let _ = ...` to ignore the
-?resulting value""", size=12, lang="out", fill=RGBColor(0xFF, 0xF6, 0xE5), title="cargo build: warning")
-flow = [("call", "set_high()", VIOLET_TINT, VIOLET), ("Ok(())", "go on", CYAN_TINT, CYAN_DARK),
-        ("Err(e)", "unwrap() panics", RGBColor(0xFB, 0xEE, 0xEE), RED), ("panic-halt", "Pico stops,\nno message", LIGHTGRAY, TEXT)]
-pos = [(0.6, 4.65), (4.0, 4.45), (4.0, 5.7), (7.4, 5.7)]
-for (h, d, f, col), (x, y) in zip(flow, pos):
-    b = box(s, x, y, 2.9, 1.0, fill=f, radius=0.12)
-    shape_text(b, h + "\n" + d, size=14, color=col, bold=False)
-line(s, 3.5, 5.15, 4.0, 4.95, color=GRAY, width=2, arrow=True)
-line(s, 3.5, 5.15, 4.0, 6.2, color=GRAY, width=2, arrow=True)
-line(s, 6.9, 6.2, 7.4, 6.2, color=GRAY, width=2, arrow=True)
-text(s, 10.5, 4.6, 2.23, 2.2, "On the RP2040 pins cannot fail: unwrap() is fine. Elsewhere: handle Err.", size=13, color=GRAY)
+# ---------------------------------------------------------------------------------
+# 5  Types and as
+# ---------------------------------------------------------------------------------
+s = concept(5, "Types and as: exact sizes, no hidden conversions", {11, 13, 14, 20, 23}, notes="""
+Every value has an exact type, and the integer types say their size and sign in the name: u8 is an unsigned
+8-bit number (0 to 255), i32 a signed 32-bit number, u64 an unsigned 64-bit number, f32 a 32-bit float.
+In the example: times is u8 (a few toggles), count and half are u32, millis() returns u64, t is f32.
 
-# =================================================================================
-# 13  Control flow and ranges
-# =================================================================================
-s = content_slide("if, while, loop, for: and ranges", 9, notes="""
-if needs no parentheses but always braces, and the condition must be a bool: if speed { } with an
-integer does not compile (no "non-zero is true" as in C). if is an expression, so
-let x = if a { 1 } else { 2 }; works.
+Rust never converts between number types by itself - not even from u8 to u32, which could never lose
+anything. Two real errors: line 23 without as f32 - "cannot divide u64 by {float}"; and delay_ms(times),
+which wants a u32 but gets a u8. Both times the compiler tells you the fix.
 
-while as in C, loop is the endless loop, break leaves it. for runs over an iterator, most often a range:
-0..5 is 0 to 4 (end excluded), 0..=5 includes the 5. Ranges have methods: step_by(10) takes every tenth,
-rev() runs backwards. The values on the right are what rustc produces for these ranges; they are the ranges
-the hint for TODO 4a gives you.
+as converts explicitly: self.b.millis() as f32 turns the u64 milliseconds into a float, then / 1000.0 is a
+float division and t gets one decimal place. Careful: as never fails, it cuts off: 300 as u8 is 44,
+-1 as u8 is 255, 2.7 as u8 is 2. So limit a value to the target range first (clamp, min, max), then convert.
+.into() converts only where nothing can be lost, e.g. u8 into u32.
 
-&& and || evaluate the right side only if needed. With a function that returns bool you can chain steps
-that stop at the first false (TODO 5b). return leaves a function early, also from inside a loop.
+Overflow: self.count += 1 beyond the largest u32 panics in a debug build and wraps around in a release build.
+Here that would take 4 billion toggles, but with u8 it would happen after 255.
 """)
-code(s, 0.6, 1.55, 6.4, 5.2, """if self.b.button_down() {       // no ( ), bool only
-    // ...
-} else if speed < 0 {
-    // ...
-}
+table(s, RX, 1.45, RW, [["Type", "Range", "In the example"],
+                        ["u8", "0 … 255", "times (13)"],
+                        ["u32", "0 … 4.3 · 10⁹", "count (11), half (14)"],
+                        ["u64", "0 … 1.8 · 10¹⁹", "millis() (23)"],
+                        ["f32", "float, 32 bit", "t (23)"],
+                        ["i32 / bool", "±2.1 · 10⁹ / true, false", "button_down()"]],
+      [1.25, 2.45, 2.18], size=12, row_h=0.32, mono_cols=(0,))
+explain(s, 3.5, 1.0, [
+    "`as` converts explicitly: `millis() as f32` (23). It cuts off silently: `300 as u8` = 44",
+    "Never implicit, not even u8 → u32. Lossless: `.into()`",
+], size=14, space_after=3)
+err(s, 4.82, 1.3, """!error[E0277]: cannot divide `u64` by `{float}`
+23 |   let t = self.b.millis() / 1000.0;    // no `as f32`
+!error[E0308]: mismatched types
+20 | self.b.delay_ms(times); // expected `u32`, found `u8`
+?help: you can convert a `u8` to a `u32`:  times.into()""", title="cargo build: two variants", size=11)
+lab(s, "speed is `i32` (sign!), `set_duty_cycle_percent` wants `u8`: clamp first, then `as u8`.")
 
-while self.b.millis() - start < 500 { /* poll */ }
+# ---------------------------------------------------------------------------------
+# 6  enum
+# ---------------------------------------------------------------------------------
+s = concept(6, "enum: a type with a fixed list of values", {9, 10, 15, 16, 31, 34}, notes="""
+enum Mode { Slow, Fast } (line 10) defines a new type. A value of type Mode is either Mode::Slow or Mode::Fast,
+never anything else. You write the variant with the type name and :: in front (lines 15, 16, 31, 34).
 
-for p in (10..=80).step_by(10) { /* 10 20 … 80 */ }
-for p in (0..=70).rev().step_by(10) { /* 70 … 0 */ }
+Why not just a number, 0 for slow and 1 for fast? Readability - blink(Mode::Fast, 4) says what it means - and
+safety: the compiler refuses blink(1, 4), as the real error on the right shows. In C an enum is only a named
+int; you can pass any int, do arithmetic with it and get invalid values. A Rust enum is its own type.
 
-if !self.step_a() { return; }    // stop early
-let ok = self.step_a() && self.step_b(); // b only if a""", size=14, highlight={9, 10})
-table(s, 7.3, 1.55, 5.43, [["Range", "Values"],
-                           ["0..5", "0 1 2 3 4"],
-                           ["0..=5", "0 1 2 3 4 5"],
-                           ["(10..=80).step_by(10)", "10 20 30 … 80"],
-                           ["(0..=70).rev().step_by(10)", "70 60 50 … 0"]],
-      [3.55, 1.88], size=13, row_h=0.5, mono_cols=(0, 1))
-card(s, 7.3, 4.3, 5.43, 2.45, "Different from C", ["if x { } needs a bool: no if (count)", "for only over ranges/iterators", "a && b: b runs only if a is true"], size=15)
+Variants can carry data. Two enums from the library are everywhere: Option<T> with Some(value) or None - Rust
+has no null pointer - and Result<T, E> with Ok(value) or Err(error), concept 13.
 
-# =================================================================================
-# 14  Output and time
-# =================================================================================
-s = content_slide("Output and time: writeln!, millis(), delay_ms()", 10, notes="""
-Output: there is no println! without std. writeln! writes formatted text into anything that implements
-core::fmt::Write, here the UART. {} inserts a value, {name} a variable of the same name directly,
-{:5} pads to 5 characters. The Wokwi serial monitor wants \\r\\n at the end of a line: writeln! adds the \\n,
-so end your text with \\r.
-
-Time: self.b.millis() gives the milliseconds since start as u64. For a duration save the start and
-subtract. delay_ms blocks: nothing else happens, the button is not read. That is fine for tasks 3 and 4,
-and exactly the problem task 5 solves: a wait that polls the button every millisecond.
-
-The main loop calls the task function about every millisecond. While a task only waits for a click it
-must return at once, so that the loop keeps polling.
+#[derive(Clone, Copy)] (line 9) lets a Mode be copied like a number; without it the example does not compile,
+concept 10 shows why. The frame's Side also derives PartialEq, which allows comparing with ==.
 """)
-code(s, 0.6, 1.55, 6.6, 2.9, """let start = self.b.millis();       // u64, ms
-self.b.delay_ms(500);              // blocks 0.5 s
-let dt = self.b.millis() - start;
-writeln!(self.b.uart, "took {} ms\\r", dt).unwrap();
-writeln!(self.b.uart, "ET1 ready, task {TASK}\\r").unwrap();
-→took 500 ms
-→ET1 ready, task 2""", size=14, highlight={4})
-table(s, 0.6, 4.7, 6.6, [["Format", "Output"], ["{}", "value"], ["{TASK}", "variable directly"], ["{:5}", "padded to 5 characters"]],
-      [2.0, 4.6], size=14, row_h=0.45, mono_cols=(0,))
-# timeline: blocking vs polling
-text(s, 7.6, 1.55, 5.1, 0.4, "Waiting 10 s while ET1 drives", size=17, bold=True, color=VIOLET)
-text(s, 7.6, 2.1, 5.1, 0.35, "delay_ms(10_000): blind", size=14, color=GRAY)
-b = box(s, 7.6, 2.5, 5.1, 0.55, fill=LIGHTGRAY, radius=0.1)
-shape_text(b, "delay … button not read …", size=13, color=TEXT)
-text(s, 7.6, 3.35, 5.1, 0.35, "poll every ms: sees the click", size=14, color=GRAY)
-for i in range(17):
-    box(s, 7.6 + i * 0.3, 3.75, 0.24, 0.55, fill=CYAN if i != 11 else RED, radius=0.15)
-text(s, 7.6 + 11 * 0.3 - 0.6, 4.35, 1.5, 0.35, "click!", size=13, bold=True, color=RED, align=PP_ALIGN.CENTER)
-card(s, 7.6, 4.95, 5.1, 1.8, "Task 5", "wait_ms(ms) keeps the robot responsive: loop until ms have passed, ask button_clicked() each time.", size=14)
+lead(s, "An `enum` is a new type whose value is exactly one of its variants.")
+explain(s, 2.2, 2.4, [
+    "`enum Mode { Slow, Fast }` (10): a `Mode` is `Mode::Slow` or `Mode::Fast` – nothing else",
+    "Written with the type: `Mode::Slow` (31); used in `match` (15, 16, concept 7)",
+    "Unlike C: not an `int` – no arithmetic, no invalid values, no plain number in its place",
+    "Variants can carry data: `Option<T>` = `Some(v)` | `None` (no null!), `Result<T, E>` = `Ok(v)` | `Err(e)`",
+])
+err(s, 4.7, 1.35, """!error[E0308]: mismatched types
+33 |         app.blink(1, 4);
+   |             ----- ^ expected `Mode`, found integer
+   |             |
+   |             arguments to this method are incorrect""", title="cargo build: a number instead of Mode", size=11)
+lab(s, "`enum Side { Left, Right }` – `motor(Side::Left, 50)` instead of `motor(0, 50)`.")
+
+# ---------------------------------------------------------------------------------
+# 7  match
+# ---------------------------------------------------------------------------------
+s = concept(7, "match: one arm per case, every case covered", {14, 15, 16, 17}, notes="""
+match compares a value with patterns, from top to bottom, and runs the first arm that fits. An arm is
+pattern => expression, the arms are separated by commas. Unlike switch in C there is no break and no
+fall-through: exactly one arm runs.
+
+match must be exhaustive: every possible value must be covered. If you forget Mode::Fast, the build fails
+with E0004 and names the missing case - shown on the right. For an enum with two variants you list both.
+For numbers you cannot list all values; there the pattern _ catches everything else: match TASK { 2 => ...,
+3 => ..., _ => {} } in the frame. Patterns can also be ranges (1..=9) or several values (1 | 2).
+
+match is an expression: it has a value. In line 14 its value - 500 or 100 - is stored in half. That is why the
+arms end with a value and not with a statement, and why there is a semicolon after the closing brace in line 17:
+it ends the let statement.
+
+This is a general rule in Rust: a block { } has the value of its last expression without semicolon. if works
+the same way: let x = if a { 1 } else { 2 };. A semicolon turns an expression into a statement with no value.
+""")
+lead(s, "`match` runs the first arm whose pattern fits – and the compiler checks that every case is covered.")
+explain(s, 2.2, 2.35, [
+    "`pattern => value,` one arm per case. No `break`, no fall-through",
+    "Exhaustive: a missing `Mode::Fast` is a compile error. `_ => …` catches all other values (needed for numbers)",
+    "An expression: its value (500 or 100) goes into `half` (14); the `;` in line 17 ends the `let`",
+    "Blocks have a value: `let x = if a { 1 } else { 2 };`",
+])
+err(s, 4.65, 1.45, """!error[E0004]: non-exhaustive patterns: `Mode::Fast`
+!              not covered
+14 |   let half: u32 = match mode {
+   |                         ^^^^ `Mode::Fast` not covered
+?help: ... adding a match arm ... as shown
+?16 ~             Mode::Fast => todo!(),""", title="cargo build: line 16 commented out", size=11)
+lab(s, "TODO 1b: `match side { Side::Left => …, Side::Right => … }` picks in1/in2 or in3/in4.")
+
+# ---------------------------------------------------------------------------------
+# 8  struct
+# ---------------------------------------------------------------------------------
+s = concept(8, "struct: the state of the program in one place", {11, 30, 33, 34}, notes="""
+A struct groups named fields into a new type: struct Blinker { b: Board, count: u32 } (line 11) - field name,
+colon, type, separated by commas. Blinker holds the hardware (b) and the number of toggles (count).
+
+You create a value with a struct literal (line 30): the type name and a value for every field. Every field,
+without exception: the real error on the right comes from leaving out count. There is no uninitialised
+memory in Rust, unlike a local struct in C.
+
+You reach the fields with a dot: app.count, and app.b.button_down() (line 34) - the field b, and a method of it.
+Board::init() calls a function that belongs to the type Board but needs no Board value - comparable to a
+constructor or a static method; :: again, because it is a path to the function, not a field access.
+
+Why a struct instead of global variables? In C you would write static uint32_t count;. Rust has no
+unprotected global mutable variables: a static mut can only be used inside unsafe, because an interrupt or the
+second core could change it at the same moment. So the state of the program lives in one struct, and the
+functions that work on it are its methods (concept 9).
+""")
+lead(s, "A `struct` groups named fields into a new type. Every field gets a value when it is created.")
+explain(s, 2.2, 2.4, [
+    "`struct Blinker { b: Board, count: u32 }` (11): name: type, separated by commas",
+    "Struct literal (30): `Blinker { b: Board::init(), count: 0 }` – no field may be left out",
+    "Field access with `.`: `app.count`, `app.b.button_down()` (34)",
+    "No global mutable variables (`static mut` needs `unsafe`): the state lives in a struct",
+])
+err(s, 4.75, 1.2, """!error[E0063]: missing field `count` in initializer
+!              of `Blinker`
+30 |     let mut app = Blinker { b: Board::init() };
+   |                   ^^^^^^^ missing `count`""", title="cargo build: count left out", size=11)
+lab(s, "TODO 2a: add fields to `struct App` and give them initial values in `main()`.")
+
+# ---------------------------------------------------------------------------------
+# 9  impl, methods, self
+# ---------------------------------------------------------------------------------
+s = concept(9, "impl and methods: functions that belong to a type", {12, 13, 19, 20, 21, 33}, notes="""
+impl Blinker { ... } (line 12) holds the functions that belong to Blinker. A function whose first parameter is
+self is a method: it is called on a value, app.blink(mode, 4) in line 33.
+
+self is the value the method was called on. How the method gets it is written in the first parameter:
+&self - the method may only read the value; &mut self - it may change it; self - it takes the value over (rare).
+blink() switches the LED, waits with the timer and increments count, so it needs &mut self. With &self the
+compiler stops at every line that changes something - the real errors on the right.
+
+Inside the method the fields are reached through self, always written out: self.count, self.b.led. There is no
+implicit this as in C++ or Java.
+
+The call app.blink(mode, 4) is short for Blinker::blink(&mut app, mode, 4): Rust takes the reference for you.
+What exactly &mut means - borrowing - is concept 11.
+
+A function in impl without self, like Board::init(), is an associated function, called with :: on the type.
+""")
+lead(s, "`impl` attaches functions to a type. A method gets its value as `self`.")
+table(s, RX, 2.15, RW, [["First parameter", "The method may …"],
+                        ["&self", "read the fields"],
+                        ["&mut self", "read and change them (blink, line 13)"],
+                        ["(no self)", "Board::init(): called on the type"]],
+      [2.0, 3.88], size=13, row_h=0.34, mono_cols=(0,))
+explain(s, 3.65, 0.8, [
+    "Fields through `self`, always written out: `self.count += 1` (21)",
+    "`app.blink(mode, 4)` (33) passes `&mut app` as `self`",
+], size=14, space_after=3)
+err(s, 4.75, 1.25, """!error[E0594]: cannot assign to `self.count`,
+!               which is behind a `&` reference
+21 |             self.count += 1;
+   |             ^^^^^^^^^^^^^^^ `self` is a `&` reference
+?help: consider changing this to be a mutable reference
+?13 |     fn blink(&mut self, mode: Mode, times: u8) {""", title="cargo build: fn blink(&self, …)", size=11)
+lab(s, "every TODO is a method of `App` with `&mut self`: it switches pins, so it changes the `App`.")
+
+# ---------------------------------------------------------------------------------
+# 10  Ownership and move
+# ---------------------------------------------------------------------------------
+s = concept(10, "Ownership: every value has exactly one owner", {9, 30, 33}, notes="""
+This and the next concept are what makes Rust different from C. The rule: every value has exactly one owner,
+the variable or field it is stored in. When the owner goes out of scope, the value is dropped - its memory is
+freed, its resources released. There is no free() and no garbage collector.
+
+Assigning a value or passing it to a function by value moves it: the ownership goes to the new place, and the
+old name can no longer be used. Line 30: the Board that init() returns moves into the field b of app. From now
+on app owns the hardware; the code reaches it only through app.b, inside the methods through self.b.
+let b2 = app.b; let b3 = app.b; would not compile: after the first line app.b is gone (E0382, use of moved value).
+
+Line 33 passes mode by value to blink(). If Mode were moved, the first round of the loop would give it away and
+the second round would have nothing left - the real error on the right, from commenting out line 9. The
+compiler even notices that the reassignment in line 34 might be skipped.
+
+The fix is #[derive(Clone, Copy)]: Copy types are copied instead of moved, bit by bit, like an int in C. All number
+types, bool and char are Copy, and small enums like Mode can be. Board is not Copy, and should not be: there is
+only one LED and one UART. Peripherals::take() in board.rs hands out the registers only once - the hardware
+has exactly one owner, and the compiler enforces it.
+""")
+lead(s, "Every value has one owner. Assigning or passing it moves it – unless the type is `Copy`.")
+explain(s, 2.2, 2.35, [
+    "Line 30: the `Board` moves into `app.b`; `app` owns the hardware",
+    "Moved = old name unusable: `let b2 = app.b; let b3 = app.b;` → E0382",
+    "Line 33 passes `mode` by value; `Copy` (9) copies it instead of moving",
+    "Owner leaves its scope → value dropped: no `free()`, no GC",
+])
+err(s, 4.6, 1.55, """!error[E0382]: use of moved value: `mode`
+31 | let mut mode = Mode::Slow;
+   |     -------- move occurs because `mode` has type
+   |     `Mode`, which does not implement the `Copy` trait
+32 | loop {   ---- inside of this loop
+33 |     app.blink(mode, 4);
+   |               ^^^^ value moved here, in previous
+   |                    iteration of loop""", title="cargo build: line 9 commented out", size=11)
+lab(s, "`Side` is `Copy`. `Board::init()` works only once: the hardware has exactly one owner.")
+
+# ---------------------------------------------------------------------------------
+# 11  Borrowing
+# ---------------------------------------------------------------------------------
+s = concept(11, "Borrowing: many readers or one writer", {13, 19, 20, 33, 34}, notes="""
+Moving a value every time a function needs it would be impractical. So a function can borrow a value
+through a reference instead: &x is a shared reference - read only; &mut x is a mutable reference - read and
+write. The owner keeps the value; the borrow ends when the reference is no longer used.
+
+The rule the compiler checks: at any time, either any number of shared references OR exactly one mutable
+reference to a value - never both. Many readers or one writer.
+
+In the example: line 33, app.blink(...), borrows app mutably for the duration of the call (&mut self in line 13).
+When blink returns, the borrow ends, and line 34 can use app again. Inside blink, self.b.led.toggle() and
+self.b.delay_ms() borrow parts of self mutably, one after the other - fine. Different fields can even be
+borrowed at the same time, because the compiler knows they do not overlap.
+
+The error on the right is a deliberate violation: a mutable reference first to app, then a call that needs a
+second mutable borrow, then the first one is used again. The compiler marks all three places.
+
+Why this is worth it: this rule makes dangling pointers, use-after-free and data races impossible - checked
+before the program runs, with no cost at run time. In C a pointer is just an address; nothing stops two parts
+of the program, or an interrupt, from writing through it at the same time. That is the example of the
+lecture chapter Programming (E0502).
+""")
+lead(s, "A reference borrows a value without taking it. Many readers `&T` or one writer `&mut T` – never both.")
+explain(s, 2.2, 2.4, [
+    "`&x` shared: read only, many at once. `&mut x` exclusive: write, only one",
+    "Line 33 borrows `app` as `&mut` for the call; line 34 can use it again",
+    "Lines 19, 20 borrow fields of `self` one after the other: fine",
+    "Checked at compile time: no dangling pointers, no data races",
+])
+err(s, 4.65, 1.5, """!error[E0499]: cannot borrow `app` as mutable more
+!              than once at a time
+33 | let first = &mut app;
+   |             -------- first mutable borrow occurs here
+34 | app.blink(mode, 4);
+   | ^^^ second mutable borrow occurs here
+35 | first.count = 0;
+   | --------------- first borrow later used here""", title="cargo build: deliberately two writers", size=11)
+lab(s, "do not keep `let led = &mut self.b.led;` across a `self.…()` call; use the field directly.")
+
+# ---------------------------------------------------------------------------------
+# 12  Traits
+# ---------------------------------------------------------------------------------
+s = concept(12, "Traits: interfaces, and why the use lines matter", {5, 6, 19, 24}, notes="""
+A trait is an interface: a list of methods that a type promises to provide. The crate embedded-hal defines
+traits for the typical things of a microcontroller: OutputPin (set_high, set_low), StatefulOutputPin (toggle,
+is_set_high), InputPin (is_low, is_high), SetDutyCycle for PWM, DelayNs for delays. The HAL of each chip
+implements them - rp2040-hal for our Pico, stm32 or esp HALs for other chips. A driver written against
+the traits runs on all of them.
+
+The catch: a trait method can only be called if the trait is in scope. That is what lines 5 and 6 do. Without
+line 6, toggle() in line 19 does not exist for the compiler - the real error on the right. The help line names
+the use line you need; copy it.
+
+Line 5 imports core::fmt::Write. The UART implements it, and writeln! in line 24 calls its write_str method.
+So the use line is needed although Write never appears in the code.
+
+derive in line 9 also implements traits, Clone and Copy, with code the compiler writes.
+
+In C you would build this with a struct of function pointers; in Rust it is checked at compile time and the
+calls are direct, without an indirection.
+""")
+lead(s, "A trait is an interface: methods a type promises. You can call them only after `use`.")
+explain(s, 2.2, 2.3, [
+    "embedded-hal defines the traits, each chip's HAL implements them: portable drivers",
+    "`use …StatefulOutputPin` (6) makes `toggle()` (19) available",
+    "`use core::fmt::Write` (5): the UART implements it, `writeln!` (24) needs it",
+])
+err(s, 4.6, 1.55, """!error[E0599]: no method named `toggle` found for
+!              struct `Pin<I, F, P>` in the current scope
+19 |         self.b.led.toggle().unwrap();
+   |                    ^^^^^^ method not found
+   = help: items from traits can only be used if the
+           trait is in scope
+?help: ... perhaps you want to import one of them
+? 3 + use embedded_hal::digital::StatefulOutputPin;""", title="cargo build: line 6 commented out", size=11)
+lab(s, "`set_high()`, `set_state()`, `set_duty_cycle_percent()`: all trait methods, imported in main.rs.")
+
+# ---------------------------------------------------------------------------------
+# 13  Result and unwrap
+# ---------------------------------------------------------------------------------
+s = concept(13, "Result and unwrap(): errors are values", {7, 19, 25}, notes="""
+Rust has no exceptions, and no error codes you can forget to check. A function that can fail returns a
+Result<T, E>: an enum with the two variants Ok(value) and Err(error). toggle() in line 19 returns
+Result<(), Infallible> - nothing as value, an error type that can never occur. writeln! returns
+Result<(), fmt::Error>.
+
+You must decide what to do with a Result:
+- .unwrap() takes the value out of Ok; on Err it panics. With panic-halt (line 7) a panic stops the Pico in an
+  endless loop: everything freezes, no message.
+- let _ = ...; ignores the result on purpose.
+- match r { Ok(v) => ..., Err(e) => ... } handles both cases.
+- ? passes the error to the caller, in functions that return a Result themselves.
+If you do nothing, the compiler warns: unused Result that must be used - shown on the right, from removing
+.unwrap() in line 25. A warning does not stop the build, but it points to an error you would not see.
+
+Option<T> is the sibling: Some(value) or None. It replaces the null pointer: you cannot use the value without
+checking that it is there. Peripherals::take() in board.rs returns an Option - None on the second call.
+
+On the RP2040 the pin functions cannot fail, so unwrap() is fine there. In code that talks to a sensor over
+I2C, a missing acknowledge is a real Err and needs handling.
+""")
+lead(s, "A function that can fail returns `Result`: `Ok(value)` or `Err(error)`. You decide what happens.")
+explain(s, 2.2, 2.4, [
+    "`toggle()` (19) and `writeln!` (24) return a `Result`",
+    "`.unwrap()`: value from `Ok`, panic on `Err` → panic-halt (7): the Pico stops, silently",
+    "`let _ = …;` ignore on purpose · `match` both cases · `?` pass the error up",
+    "`Option<T>` = `Some(v)` | `None`: Rust's replacement for null",
+])
+err(s, 4.65, 1.5, """!warning: unused `Result` that must be used
+24 | /  writeln!(self.b.uart, "{} toggles, {t:.1} s\\r",
+25 | |           self.count);
+   | |______________________^
+   = note: this `Result` may be an `Err` variant, which
+           should be handled
+?help: use `let _ = ...` to ignore the resulting value""", title="cargo build: .unwrap() removed in line 25", warn=True, size=11)
+lab(s, "pin functions cannot fail on the RP2040 (`Infallible`): `.unwrap()` is fine there.")
+
+# ---------------------------------------------------------------------------------
+# 14  Macros and writeln!
+# ---------------------------------------------------------------------------------
+s = concept(14, "Macros: writeln! and format strings", {24, 25}, notes="""
+A name with an exclamation mark is a macro: at compile time it is expanded into ordinary Rust code. Why
+not a function? A function has a fixed number of parameters with fixed types; writeln! takes any number of
+values. And the format string is checked at compile time: a {} without a value, or a value without {}, is a
+compile error, not a crash or garbage output as with printf in C.
+
+writeln!(target, "format", values) writes the formatted text into the target - anything that implements the
+trait core::fmt::Write, here the UART. It adds \\n at the end. The Wokwi serial monitor wants \\r\\n, so the
+string ends with \\r.
+
+Format: {} inserts the next value (self.count). {t} inserts the variable t directly by its name, and after the
+colon comes the format: {t:.1} = one decimal place. {:5} pads to 5 characters, {:x} writes hex, {:?} the debug
+form that derive(Debug) provides.
+
+The output on the right is the real one from the Wokwi run.
+
+Other macros you will see: println! (only with std), panic!, todo! (marks unfinished code, panics if reached),
+assert!, matches!. And vec! - only with a heap, not in our no_std program.
+""")
+lead(s, "A name with `!` is a macro: expanded at compile time, any number of arguments, format checked.")
+explain(s, 2.2, 1.7, [
+    "`writeln!(target, \"format\", values)`: target implements `fmt::Write` – the UART",
+    "Adds `\\n`; Wokwi wants `\\r\\n` → string ends with `\\r`",
+    "Wrong number of `{}` = compile error, not garbage output as with `printf`",
+])
+table(s, RX, 3.95, RW, [["Format", "Output"], ["{}", "next value: self.count → 12"],
+                        ["{t:.1}", "variable t, 1 decimal → 6.0"], ["{:5}  {:x}", "width 5 · hexadecimal"]],
+      [1.6, 4.28], size=13, row_h=0.36, mono_cols=(0,))
+code(s, RX, 5.5, RW, 0.62, "→12 toggles, 6.0 s", size=13, title=None)
+lab(s, "`writeln!(self.b.uart, \"…\\r\").unwrap();` is your debugger: print what you are unsure about.")
+
+# ---------------------------------------------------------------------------------
+# 15  for, ranges, if
+# ---------------------------------------------------------------------------------
+s = concept(15, "for, ranges and if", {18, 34}, notes="""
+for runs over an iterator - most often a range. for _ in 0..times (line 18) runs times rounds: 0..times are the
+numbers 0, 1, ..., times-1, the end excluded. _ means: I do not need the number. With for i in 0..times you
+would get it as i. 0..=5 includes the end. Ranges have methods: (10..=80).step_by(10) gives 10, 20, ..., 80;
+(0..=70).rev().step_by(10) gives 70, 60, ..., 0. There is no C-style for (i = 0; i < n; i++).
+
+if (line 34): no parentheses around the condition, but the braces are always required, even for one statement.
+The condition must be a bool. In C, if (count) means "if count is not zero"; in Rust that is a type error -
+the real error on the right. Write if count != 0.
+
+while condition { } works as in C; loop { } is the endless loop with break. if is an expression too:
+let x = if a { 1 } else { 2 };. && and || evaluate the right side only if needed: a && b calls b only if a is true -
+useful to chain steps that stop at the first failure.
+""")
+lead(s, "`for` runs over a range or iterator. `if` needs a `bool` – no number in its place.")
+explain(s, 2.2, 1.55, [
+    "`for _ in 0..times` (18): `times` rounds; `_` = number not needed, `for i in …` would name it",
+    "`if` (34): no `( )`, braces always, condition must be `bool`",
+    "`while cond { }` as in C · `a && b`: `b` only runs if `a` is true",
+])
+table(s, RX, 3.8, RW, [["Range", "Values"], ["0..5", "0 1 2 3 4"], ["0..=5", "0 1 2 3 4 5"],
+                       ["(10..=80).step_by(10)", "10 20 30 … 80"], ["(0..=70).rev().step_by(10)", "70 60 … 0"]],
+      [3.4, 2.48], size=12, row_h=0.33, mono_cols=(0, 1))
+err(s, 5.53, 0.62, """!E0308: if app.count {…} → expected `bool`, found `u32`""", title=None, size=11)
+lab(s, "TODO 4a: a ramp with `step_by`, up and down with `rev()`. Task 5: `while` and `&&`.")
+
+# ---------------------------------------------------------------------------------
+# 16  Time and blocking
+# ---------------------------------------------------------------------------------
+s = concept(16, "Time: millis(), delay_ms() and why the click comes late", {20, 23, 33, 34}, notes="""
+self.b.millis() (line 23) returns the milliseconds since reset as a u64. For a duration, store the start and
+subtract later: let start = self.b.millis(); ... self.b.millis() - start.
+
+self.b.delay_ms(half) (line 20) waits - and blocks: while it waits, the Pico does nothing else. One call of
+blink() in the slow mode takes 4 x 500 ms = 2 s, and the button is read only in line 34, between two calls.
+A short click during the 2 s is simply missed; a long one is noticed at the end of the round. That is the delay
+you saw in the serial output: the button was pressed after "8 toggles", the round to 12 was still slow, the
+switch came after it.
+
+The fix is to never wait long in one piece: wait 1 ms, check the button, repeat until the time is over. Then a
+click is noticed within a millisecond. This is exactly task 5 of the lab: wait_ms(ms), which polls the button
+while it waits, so that the robot can be stopped at any time.
+
+Debouncing (task 2) works with the same clock: a change of the button only counts if the last change is longer
+than 30 ms ago.
+""")
+lead(s, "`delay_ms()` blocks: while it waits, the button is not read. `millis()` measures time.")
+explain(s, 2.2, 1.45, [
+    "`millis()` (23): ms since reset, `u64`; duration = now − start",
+    "`delay_ms(half)` (20): one slow round = 4 × 500 ms = 2 s without looking at the button",
+    "The button is read only in line 34, between two rounds",
+])
+text(s, RX, 3.75, RW, 0.3, "delay_ms(500) × 4: blind for 2 s", size=12, color=GRAY)
+b = box(s, RX, 4.05, RW, 0.42, fill=LIGHTGRAY, radius=0.1)
+shape_text(b, "delay … button not read …", size=12, color=TEXT)
+text(s, RX, 4.55, RW, 0.3, "poll every ms: the click is seen at once", size=12, color=GRAY)
+for i in range(19):
+    box(s, RX + i * 0.31, 4.85, 0.25, 0.42, fill=CYAN if i != 12 else RED, radius=0.15)
+text(s, RX + 12 * 0.31 - 0.6, 5.3, 1.5, 0.3, "click!", size=12, bold=True, color=RED, align=PP_ALIGN.CENTER)
+code(s, RX, 5.62, RW, 0.55, "8 toggles ← button · 12 toggles, 6.0 s · 16 toggles, 6.4 s", size=11, lang="out")
+lab(s, "task 5: `wait_ms(ms)` waits in 1-ms steps and checks the button each time.")
 
 # =================================================================================
 # Section: the code
@@ -1013,7 +1481,7 @@ which you test in tasks 3 and 4, and finally task 5, which changes 3 and 4.
 The line #![allow(unused_variables, ...)] silences the warnings of the empty frame. Remove it at the end:
 then the compiler shows you fields or variables you forgot to use.
 
-Right: which concept numbers each task needs.
+Right: which concepts of Part 1 each task needs (the numbers of the concept slides).
 """)
 blocks = [("#![no_std] #![no_main] · use … · const TASK", "given", LIGHTGRAY, TEXT, 0.45),
           ("enum Side · struct App { b: Board, … }", "TODO 2a", LIGHTGRAY, TEXT, 0.45),
@@ -1032,8 +1500,8 @@ for lab, tag, fill, fc, h in blocks:
     text(s, 8.0, y, 1.3, h, tag, size=13, color=GRAY if tag == "given" else VIOLET, bold=tag != "given",
          anchor=MSO_ANCHOR.MIDDLE)
     y += h + 0.08
-table(s, 9.45, 1.5, 3.28, [["Task", "Concepts"], ["1", "3, 5, 6, 7, 8"], ["2", "2, 4, 7, 10"], ["3", "9, 10"],
-                           ["4", "3, 9"], ["5", "3, 9, 10"]],
+table(s, 9.45, 1.5, 3.28, [["Task", "Concepts"], ["1", "4, 5, 6, 7, 9, 12, 13"], ["2", "4, 8, 9, 15, 16"],
+                           ["3", "9, 14, 16"], ["4", "5, 15, 16"], ["5", "5, 15, 16"]],
       [0.9, 2.38], size=15, row_h=0.5)
 text(s, 9.45, 4.65, 3.28, 2.0, "Set const TASK to the task you work on. Remove #![allow(…)] when you are done.", size=14, color=GRAY)
 
@@ -1041,7 +1509,7 @@ text(s, 9.45, 4.65, 3.28, 2.0, "Set const TASK to the task you work on. Remove #
 # 17  Compiler messages
 # =================================================================================
 s = content_slide("Reading compiler messages", notes="""
-The messages you will most likely see in this lab, all from the slides before. Read a message from the
+The messages you will most likely see in this lab, all from the concept slides before. Read a message from the
 top: the code (E0308 ...), the sentence, then the arrow --> with file:line:column, then the underlined
 code, then help. The help line is often the exact fix.
 
@@ -1053,14 +1521,17 @@ Start at the FIRST error: later ones are often consequences of it.
 table(s, 0.6, 1.5, 12.13, [["Message", "Typical cause in the lab", "Fix"],
                            ["E0384 cannot assign twice to immutable", "let without mut", "let mut …"],
                            ["E0308 mismatched types", "u64 compared with u32, i32 passed as u8", "as u64, as u8 (after clamp)"],
+                           ["E0277 cannot divide u64 by {float}", "arithmetic with mixed types", "x as f32"],
                            ["E0599 no method named …", "trait not imported", "the use line the help names"],
+                           ["E0594 / E0596 … behind a & reference", "method with &self changes a field", "&mut self"],
+                           ["E0382 use of moved value", "non-Copy value passed twice", "derive Copy, or borrow &"],
                            ["E0499 / E0502 cannot borrow …", "reference kept across a self.… call", "use the field directly"],
                            ["E0004 non-exhaustive patterns", "match without all cases", "add the arm or _ => …"],
                            ["E0063 missing field in initializer", "new App field without initial value", "add it in App { … }"],
                            ["warning: unused Result", "writeln!/set_high without unwrap", ".unwrap() or let _ ="]],
-      [4.4, 4.4, 3.33], size=14, row_h=0.5, mono_cols=())
-code(s, 0.6, 5.75, 6.0, 1.0, """$ rustc --explain E0499""", size=15, title="long explanation with examples")
-text(s, 6.9, 5.75, 5.83, 1.0, "Start with the first error. rust-analyzer shows the same messages in VS Code while you type.", size=15, color=GRAY)
+      [4.4, 4.4, 3.33], size=12.5, row_h=0.37, mono_cols=())
+code(s, 0.6, 6.05, 6.0, 0.85, """$ rustc --explain E0499""", size=15, title="long explanation with examples")
+text(s, 6.9, 6.05, 5.83, 0.85, "Start with the first error. rust-analyzer shows the same messages in VS Code while you type.", size=15, color=GRAY)
 
 # =================================================================================
 # 18  Cheat sheet
@@ -1074,12 +1545,13 @@ table(s, 0.6, 1.5, 12.13, [["", "C (Arduino)", "Rust (this frame)"],
                            ["cast", "(uint8_t) x", "x as u8"],
                            ["global state", "static bool last;", "field in struct App, self.last"],
                            ["switch", "switch (s) { case LEFT: … break; }", "match s { Side::Left => … }"],
+                           ["pointer param.", "void f(struct App *a)", "fn f(&mut self)  /  &x, &mut x"],
                            ["loop", "for (i = 10; i <= 80; i += 10)", "for i in (10..=80).step_by(10)"],
                            ["output", 'printf("%d ms\\n", t);', 'writeln!(self.b.uart, "{} ms\\r", t).unwrap();'],
                            ["GPIO", "digitalWrite(7, HIGH);", "self.b.led.set_high().unwrap();"],
                            ["PWM", "analogWrite(18, 128);", "self.b.pwm.channel_a.set_duty_cycle_percent(50)"],
                            ["time", "millis()  delay(500);", "self.b.millis()  self.b.delay_ms(500);"]],
-      [2.0, 4.3, 5.83], size=14, row_h=0.46, mono_cols=(1, 2))
+      [2.0, 4.3, 5.83], size=14, row_h=0.43, mono_cols=(1, 2))
 
 # =================================================================================
 # 19  Your turn
