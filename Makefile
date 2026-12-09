@@ -34,9 +34,10 @@ lab2:
 # Python with python-pptx, for the PPTX copy of the slides (one image per page)
 PPTXPY ?= $(HOME)/.local/share/lecture-tools/venv/bin/python
 
-# MicroPython introduction for lab task 2 (editable PPTX with speaker notes)
+# MicroPython and Rust introductions for lab task 2 (editable PPTX with speaker notes)
 lab2-intro:
 	$(PPTXPY) tools/lab2_micropython_intro.py pdf/EmbeddedComputing_Lab_2_MicroPython_Intro.pptx
+	$(PPTXPY) tools/lab2_rust_intro.py pdf/EmbeddedComputing_Lab_2_Rust_Intro.pptx
 
 # Copy the built PDFs into pdf/, the versioned copies linked from README.md
 # (student version of the worksheet only, the solutions stay local)
