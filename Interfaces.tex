@@ -1075,14 +1075,19 @@ loop {
 \adjustbox{min width=\linewidth,max width=\linewidth,max totalheight=0.5\textheight}{\input{figures/serial/uart_echo}}
 \end{center}
 \bi
-	\ite recorded in Wokwi (workspace \wslink{08-uart_echo}), the PC types \texttt{aZ7}
+	\ite recorded in Wokwi (workspace \wslink{08-uart_echo}); input \texttt{aZ7} sent by a scenario file, as if typed in the terminal
 	\ite 8.68\,\textmu s per bit, 86.8\,\textmu s per frame; the 17 bytes of the greeting leave back to back in 1.48\,ms -- the TX FIFO keeps the line busy
 	\ite the echo of `a' starts 96\,\textmu s after its stop bit: TX is still busy with \texttt{\textbackslash r\textbackslash n}
 \ei
 \nsl{The figure is drawn from a real recording: the example was run in Wokwi
 with the logic analyzer on TX (GP0) and, for this recording, on RX (GP1), and
-the PC sent the three characters \texttt{aZ7} through the serial monitor. The
-recording files and the script that turns them into these figures are in
+the three characters \texttt{aZ7} were sent to the board. Nobody typed them:
+neither the C nor the Rust program asks for input, they only echo. A Wokwi
+scenario file (\texttt{uart\_echo\_scenario.yaml}) plays the part of a person
+at the serial terminal: it waits until the greeting ``UART echo ready'' has
+arrived and then sends the three characters back to back. In the lecture you
+get the same effect by typing into the serial monitor, only with longer pauses
+between the characters. The recording files and the script that turns them into these figures are in
 \texttt{examples/interfaces/traces}; PulseView with its UART decoder shows the
 same bytes.
 \newline

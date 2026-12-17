@@ -1,0 +1,10 @@
+# Wokwi CLI scenario used for uart_echo.vcd: stands in for a person typing
+# into the serial terminal. The firmware itself only echoes what it receives.
+#   wokwi-cli . --scenario uart_echo_scenario.yaml --timeout 3000 \
+#             --vcd-file t.vcd --serial-log-file s.log
+name: echo
+version: 1
+steps:
+  - wait-serial: 'UART echo ready'   # wait until the greeting has arrived
+  - write-serial: 'aZ7'              # then send three characters at once
+  - delay: 5ms                       # keep recording the echo

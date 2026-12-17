@@ -29,10 +29,12 @@ How the recordings were made (wokwi-cli 0.29, token in `WOKWI_CLI_TOKEN`):
 
 ```
 wokwi-cli . --timeout 3000 --vcd-file t.vcd --serial-log-file s.log \
-          --scenario sc.yaml          # uart_echo only: write-serial "aZ7"
+          --scenario uart_echo_scenario.yaml   # uart_echo only
 ```
 
-with a copy of the example's `diagram.json` (logic analyzer channels changed as
+`uart_echo_scenario.yaml` stands in for a person at the serial terminal: it
+waits for the greeting and then sends `aZ7`; the firmware only echoes.
+Each recording uses a copy of the example's `diagram.json` (logic analyzer channels changed as
 listed above) and a `wokwi.toml` that points to the firmware.
 
 Things the simulator gets wrong (see the notes on the slides): the SPI clock
