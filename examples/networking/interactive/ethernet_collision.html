@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ethernet collisions</title>
+<meta name="claude:search" content="Animated simulation of CSMA/CD on a shared 10 Mbit/s Ethernet segment: carrier sense, collisions, jam signal and binary exponential backoff. Stations on a coax cable send frames; a space-time diagram grows while the signals spread along the cable, overlaps show collisions, station cards show state, attempt and backoff. Scenarios include deferring, repeated collisions and the 64-byte minimum frame.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;600&display=swap">
+<style>
+/* Lecture tool for "Embedded Computing" (RWU), chapter Networking:
+   CSMA/CD on a shared segment. One screen, nothing scrolls away. */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#15111c);--panel:light-dark(#f5f3f9,#1e1828);--ink:light-dark(#1b1622,#ece8f2);--muted:light-dark(#5e5670,#a89fb8);
+--line:light-dark(#dcd6e6,#352c44);--vio:light-dark(#6638b6,#b49ae8);--cyan:light-dark(#00809c,#3fd0ef);
+--sA:light-dark(#6638b6,#b49ae8);--sB:light-dark(#00809c,#3fd0ef);--sC:light-dark(#b8500d,#f5a25e);--sD:light-dark(#2f55c8,#8fa9ff);
+--col:light-dark(#d0233a,#ff6b7d);--chg:light-dark(#ffe98a,#5a4a10);--chgink:light-dark(#4d3900,#ffe58a);
+--fd:"Barlow Semi Condensed","Arial Narrow",system-ui,sans-serif;--fm:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+--fso:0px;--fs:calc(clamp(14px,.62vw + 7px,21px) + var(--fso))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:var(--fs)/1.4 var(--fd);overflow:hidden;display:grid;grid-template-rows:auto minmax(0,1fr)}
+button,select{font:600 1em var(--fd);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;min-height:38px;padding:0 12px;cursor:pointer}
+button:hover{border-color:var(--vio)}button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+button.pri{background:var(--vio);border-color:var(--vio);color:var(--bg)}
+button.sel{background:color-mix(in srgb,var(--vio) 16%,var(--panel));border-color:var(--vio)}
+header{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;padding:7px max(2vw,12px);border-bottom:3px solid var(--vio)}
+h1{font:700 1.75em/1 var(--fd);margin:0;color:var(--vio);white-space:nowrap}
+.grp{display:flex;gap:5px;align-items:center;flex-wrap:wrap}
+.lab{font-size:.85em;color:var(--muted)}
+#time{font:600 1em var(--fm);min-width:7.5em;text-align:right}
+input[type=range]{width:min(22vw,260px);accent-color:var(--vio)}
+label.chk{display:flex;gap:5px;align-items:center;font-size:.9em}
+main{display:grid;grid-template-columns:minmax(0,1fr) minmax(260px,24%);gap:8px;padding:8px max(2vw,12px) 10px;min-height:0}
+.left{display:grid;grid-template-rows:auto minmax(0,1fr) auto;gap:8px;min-height:0}
+.right{display:grid;grid-template-rows:auto auto minmax(0,1fr);gap:8px;min-height:0}
+.pane{background:var(--panel);border:1px solid var(--line);border-radius:7px;padding:8px 12px;min-height:0}
+.cable{position:relative;height:clamp(120px,17vh,170px);padding:0}
+.st{position:relative;padding:0;overflow:hidden}
+.cable svg,.st svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+svg text{font:600 calc(var(--fs)*.85) var(--fd);fill:var(--ink)}
+svg .m{font:calc(var(--fs)*.75) var(--fm);fill:var(--muted)}
+.expl h2{font:700 1.3em/1.1 var(--fd);margin:0 0 3px}
+.expl p{margin:0}
+.expl .intro{color:var(--muted);font-size:.92em;margin-top:3px}
+.cards{display:grid;gap:6px}
+.card{background:var(--panel);border:1px solid var(--line);border-left:5px solid var(--c);border-radius:7px;padding:5px 9px;font-size:.9em}
+.card .hd{display:flex;justify-content:space-between;align-items:baseline;gap:6px}
+.card h3{font:700 1.15em var(--fd);margin:0;color:var(--c)}
+.chip{font:600 .85em var(--fd);padding:1px 8px;border-radius:10px;background:var(--line);color:var(--ink);white-space:nowrap}
+.chip.tx{background:var(--c);color:var(--bg)}.chip.col{background:var(--col);color:#fff}.chip.bo{background:var(--chg);color:var(--chgink)}.chip.ok{background:color-mix(in srgb,var(--c) 20%,var(--bg))}
+.card .ln{color:var(--muted);font-size:.9em;line-height:1.3}
+.kw{display:flex;flex-wrap:wrap;gap:2px;margin-top:2px;align-items:center}
+.kw i{font:600 .75em var(--fm);font-style:normal;width:1.9em;text-align:center;border:1px solid var(--line);border-radius:3px;background:var(--bg)}
+.kw i.k{background:var(--c);color:var(--bg);border-color:var(--c)}
+.osi{font-size:.85em}
+.osi .lv{display:grid;grid-template-columns:16px 1fr;gap:5px;padding:1px 6px;border-radius:4px;border:1px solid var(--line);margin-bottom:2px;color:var(--muted);background:var(--bg)}
+.osi .lv.in{color:var(--ink);background:color-mix(in srgb,var(--vio) 14%,var(--bg));border-color:color-mix(in srgb,var(--vio) 40%,transparent)}
+.osi b{font-family:var(--fm)}
+.osi h3,.log h3{font:700 1.05em var(--fd);margin:0 0 3px}
+.log{display:grid;grid-template-rows:auto minmax(0,1fr)}
+.log ol{list-style:none;margin:0;padding:0;overflow:auto;font-size:.86em}
+.log li{display:grid;grid-template-columns:4.6em 1fr;gap:6px;padding:2px 4px;border-radius:4px;cursor:pointer;color:var(--muted)}
+.log li.past{color:var(--ink)}
+.log li.cur{background:var(--chg);color:var(--chgink)}
+.log li b{font:600 .95em var(--fm)}
+.log li .d{display:inline-block;width:.7em;height:.7em;border-radius:50%;background:var(--c);margin-right:4px}
+.today{font-size:.82em;color:var(--muted);margin-top:4px}
+@media(max-width:900px){body{overflow:auto;display:block}main{display:block}.left,.right{display:block}.pane{margin-bottom:8px}.st{height:420px}.log ol{max-height:300px}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Ethernet collisions</h1>
+  <div class="grp" id="scen" role="group" aria-label="Scenario"></div>
+  <div class="grp">
+    <button id="restart" aria-label="Restart">⏮</button>
+    <button id="back" aria-label="Previous event">◀ event</button>
+    <button id="play" class="pri">Play</button>
+    <button id="fwd" aria-label="Next event">event ▶</button>
+    <select id="speed" aria-label="Speed"><option value="0.5">slow</option><option value="1" selected>normal</option><option value="2">fast</option></select>
+  </div>
+  <div class="grp"><input type="range" id="slider" min="0" max="1000" value="0" aria-label="Time"><span id="time">0.0 µs</span></div>
+  <label class="chk"><input type="checkbox" id="rnd"> random backoff</label>
+  <div class="grp"><button id="fsm" aria-label="Smaller text">A−</button><button id="fsp" aria-label="Larger text">A+</button></div>
+</header>
+<main>
+  <div class="left">
+    <div class="pane cable" id="cableBox"><svg id="cable" role="img" aria-label="Signals on the cable at the current time"></svg></div>
+    <div class="pane st" id="stBox"><svg id="st" role="img" aria-label="Space-time diagram: position on the cable across, time downwards"></svg></div>
+    <div class="pane expl" id="expl"></div>
+  </div>
+  <div class="right">
+    <div class="cards" id="cards"></div>
+    <div class="pane osi">
+      <h3>OSI layer</h3>
+      <div class="lv"><b>3</b><span>Network – not involved</span></div>
+      <div class="lv in"><b>2</b><span>Data link, MAC: CSMA/CD decides who may send</span></div>
+      <div class="lv in"><b>1</b><span>Physical: carrier sense, collision = abnormal voltage</span></div>
+      <p class="today">Today switched full-duplex Ethernet has no collisions. CSMA/CD lives on in 10BASE-T1S (cars, machines, next to PLCA); Wi-Fi uses CSMA/CA because a radio cannot listen while it sends.</p>
+    </div>
+    <div class="pane log"><h3>Events</h3><ol id="log"></ol></div>
+  </div>
+</main>
+
+<script>
+{
+/* ---------------- 10 Mbit/s Ethernet, times in µs ---------------- */
+const TAU=25;          // signal time from one end of the collision domain to the other (cable and repeaters)
+const BIT=0.1,SLOT=51.2,JAM=3.2,IFG=9.6,PRE=6.4,DT=0.05,EPS=1e-6;
+const dur=b=>PRE+b*8*BIT;
+
+/* ---------------- scenarios ----------------
+   station: id, x (0..1 along the cable), f: frames [{want, bytes, dst}], k: scripted backoff values */
+const SC=[
+{id:'cs',n:'1 Carrier sense',t:'Carrier sense: C waits',
+ intro:'A sends 100 bytes to B. C gets a frame to send while A\u2019s signal passes its tap: it listens first, defers, and starts one interframe gap (9.6 µs) after the line is free.',
+ st:[{id:'A',x:.1,f:[{want:0,bytes:100,dst:'B'}]},{id:'C',x:.45,f:[{want:40,bytes:64,dst:'A'}]},{id:'B',x:.7,f:[]}]},
+{id:'col',n:'2 Collision',t:'Collision and backoff',
+ intro:'A starts sending. 8 µs later B also has a frame: A\u2019s signal has not reached B yet (15 µs), so B hears nothing and starts too. Both detect the collision, send a 32-bit jam signal and wait a random number of slots (51.2 µs) before they try again.',
+ st:[{id:'A',x:.1,f:[{want:0,bytes:100,dst:'B'}],k:[0]},{id:'B',x:.7,f:[{want:8,bytes:64,dst:'A'}],k:[1]}]},
+{id:'col2',n:'3 Same slot again',t:'Two collisions in a row',
+ intro:'As in scenario 2, but both stations happen to pick k = 1 and collide again. After the second collision k is chosen from 0…3: the contention window doubles with every attempt (binary exponential backoff).',
+ st:[{id:'A',x:.1,f:[{want:0,bytes:100,dst:'B'}],k:[1,2]},{id:'B',x:.7,f:[{want:8,bytes:64,dst:'A'}],k:[1,0]}]},
+{id:'wait',n:'4 Waiting stations',t:'Two waiting stations start together',
+ intro:'A sends a long frame. B and C both get a frame while A is sending; both defer. As soon as A\u2019s signal has passed them, both start after the interframe gap – and collide. Waiting politely does not prevent collisions; the backoff resolves them.',
+ st:[{id:'C',x:.2,f:[{want:30,bytes:64,dst:'A'}],k:[0]},{id:'A',x:.5,f:[{want:0,bytes:120,dst:'B'}]},{id:'B',x:.8,f:[{want:40,bytes:64,dst:'A'}],k:[1]}]},
+{id:'short',n:'5 Frame too short',t:'Why frames need 64 bytes (I): a 16-byte frame',
+ intro:'A sends a frame of only 16 bytes to C (not allowed on real Ethernet). D at the far end starts just before A\u2019s signal arrives. A has finished sending before D\u2019s signal reaches it: A never sees the collision and believes the frame was delivered.',
+ st:[{id:'A',x:.05,f:[{want:0,bytes:16,dst:'C'}]},{id:'C',x:.5,f:[]},{id:'D',x:.95,f:[{want:15,bytes:64,dst:'A'}],k:[2]}]},
+{id:'min',n:'6 Minimum 64 bytes',t:'Why frames need 64 bytes (II): padded to 64 bytes',
+ intro:'The same situation with the frame padded to the minimum of 64 bytes (51.2 µs = one slot ≥ two times the signal time across the network). A is still sending when D\u2019s signal arrives, detects the collision and repeats the frame. At this distance even the first retry collides once more: one slot is shorter than twice the signal time plus the gap. The second backoff sorts it out.',
+ st:[{id:'A',x:.05,f:[{want:0,bytes:64,dst:'C'}],k:[1,3]},{id:'C',x:.5,f:[]},{id:'D',x:.95,f:[{want:15,bytes:64,dst:'A'}],k:[0,0]}]}
+];
+const COL={A:'var(--sA)',B:'var(--sB)',C:'var(--sC)',D:'var(--sD)'};
+
+/* ---------------- simulation: 1-persistent CSMA/CD ---------------- */
+function simulate(sc,random,seed){
+ let z=seed*2654435761>>>0;const rnd=()=>{z=z+0x6D2B79F5>>>0;let t=Math.imul(z^z>>>15,1|z);t^=t+Math.imul(t^t>>>7,61|t);return((t^t>>>14)>>>0)/4294967296};
+ const S=sc.st.map(s=>({...s,q:s.f.map(f=>({...f})),ks:[...(s.k||[])],state:'idle',att:0,idleSince:-1e9,busy:false,tx:null,until:0,k:null,range:0,okN:0,hist:[]}));
+ const em=[],ev=[];
+ const present=(e,x,t)=>{const d=Math.abs(x-e.x)*TAU;return e.t0+d<=t+EPS&&t<(e.t1==null?1e9:e.t1)+d-EPS};
+ const foreign=(s,t)=>em.some(e=>e.s!==s.id&&present(e,s.x,t));
+ const add=(t,s,type,short,long)=>ev.push({t:+t.toFixed(2),s:s.id,type,short,long});
+ const hist=(s,t)=>{const h=s.hist[s.hist.length-1],v={t,state:s.state,att:s.att,k:s.k,range:s.range,until:s.until,okN:s.okN,q:s.q.length};if(!h||h.state!==v.state||h.att!==v.att||h.k!==v.k||h.q!==v.q||h.okN!==v.okN)s.hist.push(v)};
+ let tEnd=1e9;
+ for(let i=0;i*DT<=Math.min(tEnd,900);i++){const t=i*DT;
+  for(const s of S){
+   const busy=foreign(s,t);if(s.busy&&!busy)s.idleSince=t;s.busy=busy;
+   if(s.state==='idle'&&s.q.length&&t>=s.q[0].want-EPS){s.state='ready';const f=s.q[0];
+    add(t,s,'want',`${s.id} has a frame for ${f.dst}`,`${s.id} has a frame of ${f.bytes} bytes for ${f.dst}. Before sending it listens to the cable (carrier sense).`)}
+   if(s.state==='ready'||s.state==='defer'||s.state==='gap'){
+    if(busy){if(s.state!=='defer'){s.state='defer';add(t,s,'defer',`${s.id} hears a signal: defers`,`${s.id} hears another station\u2019s signal on the cable and waits until the line is free.`)}}
+    else if(t>=s.idleSince+IFG-EPS){const f=s.q[0];s.state='tx';s.tx={s:s.id,x:s.x,t0:t,t1:null,kind:'frame',bytes:f.bytes,dst:f.dst,full:t+dur(f.bytes),att:s.att};em.push(s.tx);
+     add(t,s,'tx',`${s.id} starts sending (${f.bytes} B)`,`The line is free at ${s.id} – it starts sending: preamble and ${f.bytes} bytes take ${dur(f.bytes).toFixed(1)} µs. Its signal spreads in both directions along the cable.`)}
+    else if(s.state!=='gap'){s.state='gap'}
+   }
+   else if(s.state==='tx'){
+    if(busy){s.tx.t1=t;s.tx.col=1;s.att++;s.state='jam';s.until=t+JAM;em.push({s:s.id,x:s.x,t0:t,t1:t+JAM,kind:'jam'});
+     add(t,s,'col',`${s.id} detects a collision`,`${s.id} is sending and sees a second signal on the cable: collision! It stops the frame and sends a 32-bit jam signal (3.2 µs) so that every station notices the collision.`)}
+    else if(t>=s.tx.full-EPS){s.tx.t1=s.tx.full;s.okN++;s.q.shift();s.att=0;s.k=null;s.state='idle';
+     add(t,s,'ok',`${s.id} finished – no collision seen`,`${s.id} has sent the whole frame without seeing a collision, so it counts it as delivered.`)}
+   }
+   else if(s.state==='jam'&&t>=s.until-EPS){
+    const n=Math.min(s.att,10);s.range=2**n;let k=!random&&s.ks.length?s.ks.shift():Math.floor((random?Math.random():rnd())*s.range);k=Math.min(k,s.range-1);s.k=k;s.until=t+k*SLOT;s.state='bo';
+    add(t,s,'bo',`${s.id}: attempt ${s.att}, k = ${k} of 0…${s.range-1}`,`${s.id} ends the jam. Collision number ${s.att}: it draws k at random from 0…${s.range-1} and waits k × 51.2 µs = ${(k*SLOT).toFixed(1)} µs before it listens again.`)}
+   else if(s.state==='bo'&&t>=s.until-EPS){s.state='ready';
+    add(t,s,'retry',`${s.id} backoff over, listens`,`${s.id}\u2019s backoff is over. It listens again before it repeats the frame.`)}
+   hist(s,t);
+  }
+  if(tEnd===1e9&&S.every(s=>s.state==='idle'&&!s.q.length)&&em.length){const last=Math.max(...em.map(e=>e.t1+TAU));tEnd=last+8}
+ }
+ // what the receivers get
+ for(const e of em.filter(e=>e.kind==='frame'&&!e.col&&e.t1!=null)){
+  const r=S.find(s=>s.id===e.dst);if(!r)continue;const d=Math.abs(r.x-e.x)*TAU,a=e.t0+d,b=e.t1+d;
+  const hit=em.some(o=>o!==e&&o.s!==e.s&&(()=>{const d2=Math.abs(r.x-o.x)*TAU;return o.t0+d2<b-EPS&&o.t1+d2>a+EPS})());
+  if(hit)add(b,r,'lost',`${r.id} gets a damaged frame from ${e.s}`,`At ${r.id} the frame from ${e.s} overlaps with another signal: the checksum (FCS) is wrong and ${r.id} discards it. ${e.s} does not know – it saw no collision. Only a higher layer (e.g. TCP after a timeout) can repeat it.`);
+  else add(b,r,'rx',`${r.id} receives the frame from ${e.s}`,`${r.id} has received the frame from ${e.s} completely and with a correct checksum.`);
+ }
+ ev.sort((a,b)=>a.t-b.t);
+ if(tEnd>900)tEnd=900;em.forEach(e=>{if(e.t1==null)e.t1=tEnd});
+ return{S,em,ev,tEnd:Math.ceil(tEnd/10)*10};
+}
+
+/* ---------------- geometry helpers ---------------- */
+function halves(e){const a=e.x,t0=e.t0,t1=e.t1;
+ return[[[a,t0],[0,t0+a*TAU],[0,t1+a*TAU],[a,t1]],[[a,t0],[1,t0+(1-a)*TAU],[1,t1+(1-a)*TAU],[a,t1]]].filter(p=>Math.abs(p[1][0]-a)>1e-9)}
+function clip(subj,clp){ // Sutherland–Hodgman, clp convex
+ const ar=p=>{let s=0;for(let i=0;i<p.length;i++){const[a,b]=p[i],[c,d]=p[(i+1)%p.length];s+=a*d-b*c}return s};const sg=Math.sign(ar(clp))||1;
+ let out=subj;
+ for(let i=0;i<clp.length&&out.length;i++){const A=clp[i],B=clp[(i+1)%clp.length],inp=out;out=[];
+  const side=P=>sg*((B[0]-A[0])*(P[1]-A[1])-(B[1]-A[1])*(P[0]-A[0]));
+  for(let j=0;j<inp.length;j++){const P=inp[j],Q=inp[(j+1)%inp.length],sp=side(P),sq=side(Q);
+   if(sp>=0)out.push(P);if((sp>=0)!==(sq>=0)){const u=sp/(sp-sq);out.push([P[0]+(Q[0]-P[0])*u,P[1]+(Q[1]-P[1])*u])}}}
+ return out.length>2&&Math.abs(ar(out))>1e-7?out:null;
+}
+
+/* ---------------- state ---------------- */
+const $=id=>document.getElementById(id);
+let sc=0,R=null,cur=0,playing=false,last=0,raf=0,coll=[];
+const reduce=matchMedia('(prefers-reduced-motion: reduce)');
+$('scen').innerHTML=SC.map((s,i)=>`<button data-i="${i}">${s.n}</button>`).join('');
+
+function load(i){sc=i;R=simulate(SC[i],$('rnd').checked,i+1);cur=0;
+ coll=[];const fr=R.em;for(let a=0;a<fr.length;a++)for(let b=a+1;b<fr.length;b++)if(fr[a].s!==fr[b].s)for(const p of halves(fr[a]))for(const q of halves(fr[b])){const c=clip(p,q);if(c)coll.push(c)}
+ document.querySelectorAll('#scen button').forEach(b=>b.classList.toggle('sel',+b.dataset.i===i));
+ $('log').innerHTML=R.ev.map((e,j)=>`<li data-j="${j}" style="--c:${COL[e.s]}"><b>${e.t.toFixed(1)}</b><span><i class="d"></i>${e.short}</span></li>`).join('');
+ drawStatic();setT(0);try{history.replaceState(null,'','#'+SC[i].id)}catch(e){}
+}
+
+/* ---------------- drawing ---------------- */
+let G={};
+function geo(svg){const W=svg.clientWidth||600,H=svg.clientHeight||300,ml=Math.max(54,W*.06),mr=Math.max(18,W*.03);return{W,H,X:x=>ml+x*(W-ml-mr),ml,mr}}
+function drawStatic(){
+ const svg=$('st'),g=geo(svg),{W,H,X}=g,top=34,bot=10,T=R.tEnd,Y=t=>top+t/T*(H-top-bot);G={...g,Y,top,bot,T};
+ let o=`<defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="6" height="6" fill="var(--col)" opacity=".55"/><line x1="0" y1="0" x2="0" y2="6" stroke="var(--col)" stroke-width="3"/></pattern><clipPath id="clipT"><rect id="clipR" x="0" y="0" width="${W}" height="${top}"/></clipPath></defs>`;
+ const step=T>400?50:25;
+ for(let t=0;t<=T;t+=step)o+=`<line x1="${X(0)}" x2="${X(1)}" y1="${Y(t)}" y2="${Y(t)}" stroke="var(--line)"/><text x="${X(0)-6}" y="${Y(t)+4}" text-anchor="end" class="m">${t}</text>`;
+ o+=`<text x="${X(0)-6}" y="${top-12}" text-anchor="end" class="m">µs</text>`;
+ R.S.forEach(s=>o+=`<line x1="${X(s.x)}" x2="${X(s.x)}" y1="${top-4}" y2="${H-bot}" stroke="${COL[s.id]}" stroke-dasharray="3 4" opacity=".7"/><text x="${X(s.x)}" y="${top-14}" text-anchor="middle" style="fill:${COL[s.id]}">${s.id}</text>`);
+ o+=`<g clip-path="url(#clipT)">`;
+ const poly=p=>p.map(([x,t])=>`${X(x).toFixed(1)},${Y(t).toFixed(1)}`).join(' ');
+ R.em.forEach(e=>halves(e).forEach(p=>o+=`<polygon points="${poly(p)}" fill="${COL[e.s]}" opacity="${e.kind==='jam'?.75:.3}"/>`));
+ coll.forEach(p=>o+=`<polygon points="${poly(p)}" fill="url(#hatch)"/>`);
+ // backoff and defer periods on the station lines
+ R.S.forEach(s=>s.hist.forEach((h,i)=>{const nx=s.hist[i+1],t1=nx?nx.t:R.tEnd;if(h.state==='bo'||h.state==='defer'||h.state==='gap')o+=`<line x1="${X(s.x)}" x2="${X(s.x)}" y1="${Y(h.t)}" y2="${Y(t1)}" stroke="${h.state==='bo'?'var(--chgink)':'var(--muted)'}" stroke-width="${h.state==='bo'?5:3}" opacity="${h.state==='bo'?.6:.5}" stroke-linecap="round"/>`}));
+ R.ev.forEach(e=>{const s=R.S.find(x=>x.id===e.s),x=X(s.x),y=Y(e.t);
+  if(e.type==='col')o+=`<path d="M${x-6},${y-6}L${x+6},${y+6}M${x-6},${y+6}L${x+6},${y-6}" stroke="var(--col)" stroke-width="3"/>`;
+  else if(e.type==='ok'||e.type==='rx')o+=`<circle cx="${x}" cy="${y}" r="4.5" fill="${COL[e.s]}"/>`;
+  else if(e.type==='lost')o+=`<circle cx="${x}" cy="${y}" r="6" fill="none" stroke="var(--col)" stroke-width="3"/>`;
+  else if(e.type==='want')o+=`<circle cx="${x}" cy="${y}" r="4" fill="var(--bg)" stroke="${COL[e.s]}" stroke-width="2"/>`});
+ o+=`</g><line id="cursor" x1="${X(0)-4}" x2="${X(1)+4}" y1="${top}" y2="${top}" stroke="var(--ink)" stroke-width="1.5"/>`;
+ o+=`<text x="${X(1)}" y="${H-bot-4}" text-anchor="end" class="m">diagonal edges: the signal travels along the cable · hatched: collision</text>`;
+ svg.innerHTML=o;
+}
+function drawCable(t){
+ const svg=$('cable'),{W,H,X}=geo(svg),yc=H*.42;
+ let o=`<line x1="${X(0)-10}" x2="${X(1)+10}" y1="${yc}" y2="${yc}" stroke="var(--line)" stroke-width="14" stroke-linecap="round"/>`;
+ o+=`<rect x="${X(0)-14}" y="${yc-9}" width="6" height="18" fill="var(--muted)"/><rect x="${X(1)+8}" y="${yc-9}" width="6" height="18" fill="var(--muted)"/>`;
+ const n=240;let run=null;const flush=()=>{if(run&&run.c)o+=`<rect x="${X(run.a)}" y="${yc-7}" width="${Math.max(1,X(run.b)-X(run.a))}" height="14" fill="${run.c==='col'?'var(--col)':COL[run.c]}" opacity="${run.j?1:.85}"/>`};
+ for(let i=0;i<=n;i++){const x=i/n,on=R.em.filter(e=>{const d=Math.abs(x-e.x)*TAU;return e.t0+d<=t&&t<e.t1+d});
+  const c=on.length>1?'col':on.length?on[0].s:null,j=on.length===1&&on[0].kind==='jam';
+  if(!run||run.c!==c||run.j!==j){flush();run={a:x,b:x,c,j}}else run.b=x+1/n}
+ flush();
+ R.S.forEach(s=>{const h=stateAt(s,t),x=X(s.x),c=COL[s.id];const lab={idle:'idle',ready:'listens',gap:'gap 9.6 µs',defer:'defers',tx:'sends',jam:'JAM',bo:'backoff'}[h.state];
+  o+=`<line x1="${x}" x2="${x}" y1="${yc+7}" y2="${yc+24}" stroke="var(--ink)" stroke-width="2"/><rect x="${x-20}" y="${yc+24}" width="40" height="26" rx="5" fill="var(--panel)" stroke="${c}" stroke-width="2.5"/><text x="${x}" y="${yc+42}" text-anchor="middle" style="fill:${c}">${s.id}</text>
+  <text x="${x}" y="${yc-14}" text-anchor="middle" class="m" style="fill:${h.state==='jam'?'var(--col)':'var(--muted)'}">${lab}</text>`});
+ o+=`<text x="${X(0)-10}" y="${H-8}" class="m">coax segment, 10 Mbit/s, half duplex · signal end to end: ${TAU} µs · terminators at both ends</text>`;
+ svg.innerHTML=o;
+}
+function stateAt(s,t){let h=s.hist[0]||{state:'idle',att:0};for(const x of s.hist){if(x.t<=t+EPS)h=x;else break}return h}
+
+/* ---------------- side panels ---------------- */
+function cards(t){
+ $('cards').innerHTML=R.S.map(s=>{const h=stateAt(s,t),c=COL[s.id];
+  const nm={idle:'idle',ready:'listening',gap:'waiting 9.6 µs gap',defer:'deferring',tx:'sending',jam:'collision – jam',bo:'backoff'}[h.state];
+  const cls={tx:'tx',jam:'col',bo:'bo'}[h.state]||'';
+  const fr=s.f.length?`${s.f[0].bytes} B → ${s.f[0].dst}`:'receives only';
+  let extra='';
+  if(h.state==='bo'||(h.k!=null&&h.att>0)){const rg=h.range||2;extra=`<div class="kw">${Array.from({length:Math.min(rg,16)},(_,i)=>`<i class="${i===h.k?'k':''}">${i}</i>`).join('')}${rg>16?'…':''}</div><div class="ln">attempt ${h.att}: k from 0…${rg-1} → wait ${(h.k*SLOT).toFixed(1)} µs${h.state==='bo'?` · ${Math.max(0,h.until-t).toFixed(1)} µs left`:''}</div>`}
+  return `<div class="card" style="--c:${c}"><div class="hd"><h3>${s.id}</h3><span class="chip ${cls}">${nm}</span></div><div class="ln">${fr} · sent without collision: ${h.okN}</div>${extra}</div>`}).join('');
+}
+function expl(t){
+ let e=null,j=-1;R.ev.forEach((x,i)=>{if(x.t<=t+EPS){e=x;j=i}});
+ const s=SC[sc];
+ $('expl').innerHTML=`<h2>${s.t}</h2>${e?`<p><b class="m" style="color:${COL[e.s]}">${e.t.toFixed(1)} µs</b> ${e.long}</p>`:''}<p class="intro">${s.intro}</p>`;
+ document.querySelectorAll('#log li').forEach((li,i)=>{li.className=i===j?'cur':i<j?'past':'';});
+ const c=document.querySelector('#log li.cur');if(c){const ol=$('log');const r=c.offsetTop-ol.offsetTop;if(r<ol.scrollTop||r>ol.scrollTop+ol.clientHeight-30)ol.scrollTop=r-ol.clientHeight/2}
+}
+function setT(t){cur=Math.max(0,Math.min(R.tEnd,t));
+ const r=document.getElementById('clipR');if(r)r.setAttribute('height',G.Y(cur));
+ const c=document.getElementById('cursor');if(c){c.setAttribute('y1',G.Y(cur));c.setAttribute('y2',G.Y(cur))}
+ drawCable(cur);cards(cur);expl(cur);
+ $('slider').value=Math.round(cur/R.tEnd*1000);$('time').textContent=cur.toFixed(1)+' µs';
+}
+/* ---------------- controls ---------------- */
+const rate=()=>+$('speed').value*0.028; // µs of simulated time per ms
+function tick(now){if(!playing)return;const dt=Math.min(50,now-last);last=now;setT(cur+dt*rate());if(cur>=R.tEnd){setPlay(false);return}raf=requestAnimationFrame(tick)}
+function setPlay(on){playing=on;$('play').textContent=on?'Pause':'Play';cancelAnimationFrame(raf);if(on){if(cur>=R.tEnd)setT(0);last=performance.now();raf=requestAnimationFrame(tick)}}
+function jump(dir){setPlay(false);const ts=[...new Set(R.ev.map(e=>e.t))];
+ const n=dir>0?ts.find(x=>x>cur+0.01):[...ts].reverse().find(x=>x<cur-0.01);setT(n==null?(dir>0?R.tEnd:0):n)}
+$('scen').addEventListener('click',e=>{const b=e.target.closest('button');if(b){setPlay(false);load(+b.dataset.i)}});
+$('play').onclick=()=>setPlay(!playing);$('restart').onclick=()=>{setPlay(false);setT(0)};
+$('fwd').onclick=()=>jump(1);$('back').onclick=()=>jump(-1);
+$('slider').oninput=e=>{setPlay(false);setT(e.target.value/1000*R.tEnd)};
+$('rnd').onchange=()=>{setPlay(false);load(sc)};
+$('log').addEventListener('click',e=>{const li=e.target.closest('li');if(li){setPlay(false);setT(R.ev[+li.dataset.j].t)}});
+let fs=0;try{fs=+localStorage.getItem('csmacd-fso')||0}catch(e){}
+const setFs=v=>{fs=Math.max(-5,Math.min(8,v));document.documentElement.style.setProperty('--fso',fs+'px');try{localStorage.setItem('csmacd-fso',fs)}catch(e){};redraw()};
+$('fsm').onclick=()=>setFs(fs-1);$('fsp').onclick=()=>setFs(fs+1);
+addEventListener('keydown',e=>{if(e.target.closest('input,select,textarea'))return;
+ if(e.key==='ArrowRight'){e.preventDefault();jump(1)}else if(e.key==='ArrowLeft'){e.preventDefault();jump(-1)}
+ else if(e.key===' '){e.preventDefault();setPlay(!playing)}else if(e.key==='Home'){setPlay(false);setT(0)}else if(/^[1-6]$/.test(e.key)){setPlay(false);load(+e.key-1)}});
+function redraw(){if(R){drawStatic();setT(cur)}}
+const stRO=new ResizeObserver(redraw);stRO.observe($('stBox'));
+const cbRO=new ResizeObserver(()=>R&&drawCable(cur));cbRO.observe($('cableBox'));
+const fromHash=()=>{const i=SC.findIndex(s=>'#'+s.id===location.hash);return i<0?null:i};
+addEventListener('hashchange',()=>{const i=fromHash();if(i!=null&&i!==sc){setPlay(false);load(i)}});
+const start=d=>{const h=fromHash();load(h!=null?h:(d&&d.sc)||0);if(h==null&&d&&d.t)setT(d.t)};
+window.claude?.hot?.snapshot?.(()=>({sc,t:cur}));
+setFs(fs);
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>

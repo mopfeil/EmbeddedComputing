@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TCP/IP walkthrough</title>
+<meta name="claude:search" content="Step-by-step walkthrough of one HTTP request from an ESP32-C3 sensor node through a switch, a NAT router, an ISP router and a hoster router to a web server: ARP, DNS, TCP handshake, data, close. Each step animates the frames hop by hop, shows the decoded headers on every link, the tables of every device and the OSI layer that is working. Lecture tool in the style of a network analyser trace.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;600&display=swap">
+<style>
+/* Lecture tool for "Embedded Computing" (RWU), chapter Networking.
+   Everything stays on one screen while presenting: topology with device
+   tables, frames per hop and the OSI stack never scroll away. */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#15111c);--panel:light-dark(#f5f3f9,#1e1828);--ink:light-dark(#1b1622,#ece8f2);--muted:light-dark(#5e5670,#a89fb8);
+--line:light-dark(#dcd6e6,#352c44);--vio:light-dark(#6638b6,#b49ae8);--cyan:light-dark(#00809c,#3fd0ef);
+--l2:light-dark(#6638b6,#b49ae8);--arp:light-dark(#b8500d,#f5a25e);--l3:light-dark(#00809c,#3fd0ef);--l4:light-dark(#2f55c8,#8fa9ff);--l7:light-dark(#a8236e,#f28cc6);
+--chg:light-dark(#ffe98a,#5a4a10);--chgink:light-dark(#4d3900,#ffe58a);--hit:light-dark(#d9f3f9,#123a45);
+--zp:light-dark(#f4effc,#1d1628);--zi:light-dark(#eef8fb,#122028);--zh:light-dark(#f3f6fb,#151a26);
+--dev:light-dark(#e6e0f0,#2d2540);--devtop:light-dark(#f5f1fb,#3b3150);
+--fd:"Barlow Semi Condensed","Arial Narrow",system-ui,sans-serif;--fm:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+--fso:0px;--fs:calc(clamp(14px,.62vw + 7px,21px) + var(--fso))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:var(--fs)/1.4 var(--fd);overflow:hidden;display:grid;grid-template-rows:auto minmax(0,1fr)}
+button{font:600 1em var(--fd);color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:6px;min-height:40px;padding:0 14px;cursor:pointer}
+button:hover{border-color:var(--vio)}button:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+button.pri{background:var(--vio);border-color:var(--vio);color:var(--bg)}button:disabled{opacity:.4;cursor:default}
+code,.m{font-family:var(--fm);font-size:.88em}
+header{display:flex;flex-wrap:wrap;gap:8px 18px;align-items:center;padding:8px max(2vw,12px);border-bottom:3px solid var(--vio)}
+h1{font:700 1.75em/1 var(--fd);margin:0;color:var(--vio);white-space:nowrap}
+.btns{display:flex;gap:6px;align-items:center}
+.count{font:600 1em var(--fm);white-space:nowrap}
+.strip{display:flex;flex-wrap:wrap;gap:4px 12px;flex:1 1 380px}
+.ph{display:flex;align-items:center;gap:2px}
+.ph span{font-size:.85em;color:var(--muted);margin-right:3px}
+.dot{min-height:28px;min-width:28px;padding:0;font:600 .8em var(--fm);border-radius:5px}
+.dot.done{background:color-mix(in srgb,var(--vio) 14%,var(--panel))}
+.dot.cur{background:var(--vio);color:var(--bg);border-color:var(--vio)}
+main{display:grid;grid-template-rows:auto fit-content(46%) minmax(0,1fr);gap:8px;padding:8px max(2vw,12px) 10px;min-height:0}
+.net{position:relative;height:clamp(104px,12.5vh,150px)}
+.net svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+svg text{font:600 calc(var(--fs)*.87) var(--fd);paint-order:stroke;stroke:var(--bg);stroke-width:4px;stroke-linejoin:round}
+svg .mono{font:calc(var(--fs)*.8) var(--fm)}
+.cards{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;min-height:0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:7px;padding:5px 7px;overflow:auto;font-size:.84em;transition:border-color .2s}
+.card.on{border-color:var(--vio);box-shadow:inset 0 3px 0 var(--vio)}
+.card h3{font:700 1.12em/1.1 var(--fd);margin:0}
+.card .sub{font:.82em/1.3 var(--fm);color:var(--muted);margin:1px 0 4px}
+.card h4{font:600 .9em var(--fd);color:var(--muted);margin:4px 0 0}
+.ev{margin:2px 0 3px;padding:2px 5px;border-radius:4px;background:var(--chg);color:var(--chgink);font-weight:500;line-height:1.2}
+table{border-collapse:collapse;width:100%;font:.8em/1.28 var(--fm)}
+td{padding:0 5px 0 0;border-bottom:1px solid color-mix(in srgb,var(--line) 70%,transparent);white-space:nowrap}
+td.empty{color:var(--muted);font-family:var(--fd);font-style:italic}
+tr.new td{background:var(--chg);color:var(--chgink)}
+tr.hit td{background:var(--hit)}tr.hit td:first-child{box-shadow:inset 3px 0 0 var(--cyan)}
+.low{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.55fr) 190px;gap:8px;min-height:0}
+.pane{background:var(--panel);border:1px solid var(--line);border-radius:7px;padding:8px 12px;overflow:auto;min-height:0}
+.phase{margin:0;font:600 .9em var(--fd);color:var(--c,var(--vio))}
+.step h2{font:700 1.45em/1.08 var(--fd);margin:1px 0 6px}
+.step p{margin:0 0 7px}
+.emb{margin-top:6px;padding:6px 10px;border-left:3px solid var(--cyan);background:color-mix(in srgb,var(--cyan) 9%,transparent);border-radius:0 6px 6px 0}
+.emb b{color:var(--cyan)}
+.frames h3,.osi h3{font:700 1.1em var(--fd);margin:0 0 4px}
+.hop{border:1px solid var(--line);border-radius:6px;padding:4px 6px;margin-bottom:5px;background:var(--bg);transition:border-color .2s,box-shadow .2s;cursor:pointer}
+.hop.act{border-color:var(--vio);box-shadow:0 0 0 2px color-mix(in srgb,var(--vio) 35%,transparent)}
+.hop .lk{font:600 .9em var(--fd);display:flex;gap:8px;flex-wrap:wrap;align-items:baseline}
+.hop .lk small{font-weight:400;color:var(--muted)}
+.lay{display:flex;flex-wrap:wrap;gap:3px 4px;margin-top:3px}
+.grp{display:flex;flex-wrap:wrap;gap:2px;padding:2px;border-radius:4px;background:color-mix(in srgb,var(--c) 10%,transparent);border:1px solid color-mix(in srgb,var(--c) 35%,transparent)}
+.grp>i{font:600 .72em var(--fd);font-style:normal;color:var(--c);align-self:center;padding:0 3px}
+.f{display:flex;flex-direction:column;padding:0 5px;border-radius:3px;background:var(--bg)}
+.f span{font-size:.68em;color:var(--muted);line-height:1.15}
+.f b{font:600 .78em/1.25 var(--fm);white-space:nowrap}
+.f.chg{background:var(--chg)}.f.chg b,.f.chg span{color:var(--chgink)}
+pre.app{margin:3px 0 0;padding:3px 6px;font:.74em/1.35 var(--fm);background:color-mix(in srgb,var(--l7) 8%,transparent);border-radius:4px;white-space:pre;overflow-x:auto}
+.key{font-size:.8em;color:var(--muted);margin:2px 0 0}
+.key mark{background:var(--chg);color:var(--chgink);padding:0 3px;border-radius:3px}
+.osi .where{font:600 .92em/1.2 var(--fd);margin:0 0 4px;min-height:2.4em}
+.stack{display:grid;gap:2px}
+.lv{display:grid;grid-template-columns:16px 1fr;align-items:center;gap:5px;padding:0 6px;line-height:1.55;border-radius:4px;border:1px solid var(--line);font-size:.86em;color:var(--muted);background:var(--bg);transition:background .12s,color .12s}
+.lv b{font:600 .9em var(--fm)}
+.lv.in{color:var(--ink);background:color-mix(in srgb,var(--c) 14%,var(--bg));border-color:color-mix(in srgb,var(--c) 40%,transparent)}
+.lv.now{color:var(--bg);background:var(--c);border-color:var(--c)}
+.tcp4{font-size:.78em;color:var(--muted);margin:3px 0 6px}
+.trace{display:grid;gap:2px;font-size:.8em}
+.trace div{display:grid;grid-template-columns:52px 1fr;align-items:center;gap:4px}
+.trace i{display:block;height:9px;border-radius:2px;background:var(--vio)}
+.bud div{display:grid;grid-template-columns:120px 1fr 64px;gap:6px;align-items:center;margin:3px 0;font-size:.92em}
+.bud i{display:block;height:12px;border-radius:2px;background:var(--c)}
+.fsz{display:flex;gap:4px}
+@media(max-width:900px){
+ body{overflow:auto;display:block}main{display:block}
+ .cards{grid-template-columns:repeat(auto-fit,minmax(170px,1fr));margin-top:8px}.card{max-height:none}
+ .low{grid-template-columns:1fr;margin-top:8px}.net{height:150px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <h1>TCP/IP walkthrough</h1>
+  <div class="btns"><button id="prev" aria-label="Previous step">Back</button><button id="next" class="pri" aria-label="Next step">Next</button><button id="replay" aria-label="Replay the animation">Replay</button></div>
+  <span class="count" id="count"></span>
+  <nav class="strip" id="strip" aria-label="Steps"></nav>
+  <div class="fsz"><button id="fsm" aria-label="Smaller text">A−</button><button id="fsp" aria-label="Larger text">A+</button></div>
+</header>
+<main>
+  <div class="net" id="net"><svg id="svg" role="img" aria-label="Network with the frame of the current step"></svg></div>
+  <div class="cards" id="cards"></div>
+  <div class="low">
+    <section class="pane step" id="step"></section>
+    <section class="pane frames" id="frames"></section>
+    <aside class="pane osi" id="osi"></aside>
+  </div>
+</main>
+
+<script>
+{
+/* ---------------- addresses and topology ---------------- */
+const MAC={SN:'24:0a:c4:12:34:56',PR:'00:1b:a9:40:11:40',R1l:'98:9b:cb:01:00:01',R1w:'98:9b:cb:01:00:02',R2a:'00:1c:73:02:00:18',R2b:'00:1c:73:02:01:01',R2c:'00:1c:73:02:00:21',DNS:'52:54:00:53:00:53',R3a:'00:1e:49:03:00:22',R3b:'00:1e:49:03:02:01',SV:'52:54:00:80:00:80',BC:'ff:ff:ff:ff:ff:ff',Z:'00:00:00:00:00:00'};
+// MAC of the interface of node a that faces node b
+const IF={SN:{R1:MAC.SN},R1:{SN:MAC.R1l,R2:MAC.R1w},R2:{R1:MAC.R2a,DNS:MAC.R2b,R3:MAC.R2c},DNS:{R2:MAC.DNS},R3:{R2:MAC.R3a,SV:MAC.R3b},SV:{R3:MAC.SV}};
+const COLS=['SN','SW','R1','R2','DNS','R3','SV'];
+const N={SN:{n:'Sensor node',a:'ESP32-C3 · 192.168.1.23',ic:'mcu'},SW:{n:'AP / switch',a:'layer 2 only',ic:'sw'},PR:{n:'Printer',a:'192.168.1.40',ic:'pr'},
+R1:{n:'R1 office router',a:'NAT · 203.0.113.17',ic:'rt'},R2:{n:'R2 ISP router',a:'',ic:'rt'},DNS:{n:'DNS resolver',a:'198.51.100.53',ic:'sv'},
+R3:{n:'R3 hoster router',a:'',ic:'rt'},SV:{n:'Web server',a:'192.0.2.80',ic:'sv'}};
+const E=[['SN','SW','port 1'],['SW','R1','port 2'],['SW','PR','port 3'],['R1','R2','203.0.113.16/30'],['R2','DNS','198.51.100.0/24'],['R2','R3','203.0.113.20/30'],['R3','SV','192.0.2.0/24']];
+const RT={SN:[['192.168.1.0/24','connected'],['0.0.0.0/0','192.168.1.1']],
+R1:[['192.168.1.0/24','connected lan'],['203.0.113.16/30','connected wan'],['0.0.0.0/0','203.0.113.18']],
+R2:[['203.0.113.16/30','conn. R1'],['198.51.100.0/24','conn. DNS'],['203.0.113.20/30','conn. R3'],['192.0.2.0/24','203.0.113.22']],
+R3:[['192.0.2.0/24','connected lan'],['203.0.113.20/30','conn. R2'],['0.0.0.0/0','203.0.113.21']]};
+const TOP={SN:7,SV:7,DNS:7,SW:2,PR:2,R1:3,R2:3,R3:3};
+const LNAME=['','Physical','Data link','Network','Transport','Session','Presentation','Application'];
+const LTCP=['','Link','Link','Internet','Transport','Application','Application','Application'];
+const LCOL=['','l2','l2','l3','l4','l7','l7','l7'];
+
+/* ---------------- the HTTP exchange ---------------- */
+const REQ_BODY='{"sensor":"esp32-c3-07","t_c":21.5}';
+const REQ='POST /api/readings HTTP/1.1\r\nHost: lab.example.com\r\nContent-Type: application/json\r\nContent-Length: '+REQ_BODY.length+'\r\n\r\n'+REQ_BODY;
+const RSP='HTTP/1.1 201 Created\r\nContent-Length: 0\r\nConnection: close\r\n\r\n';
+const L1=REQ.length,L2=RSP.length;
+const C0=1000,S0=5000;                      // initial sequence numbers (example values; real ISNs are random)
+const C1=C0+1,S1=S0+1,CE=C1+L1,SE=S1+L2;    // next bytes after SYN / after the data
+const OPT='MSS 1436, SACK, wscale 6';
+const show=s=>s.replace(/\r\n/g,'\u21b5\n');
+
+/* ---------------- packets: one per animated frame sequence ----------------
+   ip packets: {p:'udp'|'tcp', path:[L3 nodes], src,dst,sp,dp, tcp:[flags,seq,ack,win,opt?], app:[name,text], tok}
+   arp packets: {p:'arp', path:[a,b], op, smac,sip,tmac,tip, bc:1 for broadcast}                         */
+const NAT={udp:{51000:40001},tcp:{49152:40002}},PUB='203.0.113.17',PRIV='192.168.1.23';
+function frames(pk){
+ const out=[];
+ if(pk.p==='arp'){const[a,b]=pk.path;
+  out.push({a,b,sw:a==='SN'||b==='SN',eth:[pk.bc?MAC.BC:IF[b][a],IF[a][b],'0x0806 ARP'],arp:[pk.op,pk.smac,pk.sip,pk.tmac,pk.tip]});return out}
+ let src=pk.src,dst=pk.dst,sp=pk.sp,dp=pk.dp,ttl=64;
+ for(let i=1;i<pk.path.length;i++){
+  const a=pk.path[i-1],b=pk.path[i];let nat=0;
+  if(i>1){ttl--;
+   if(a==='R1'&&pk.path[i-2]==='SN'){src=PUB;sp=NAT[pk.p][sp];nat=1}
+   if(a==='R1'&&b==='SN'){dst=PRIV;dp=+Object.keys(NAT[pk.p]).find(k=>NAT[pk.p][k]===dp);nat=1}}
+  out.push({a,b,sw:a==='SN'||b==='SN',nat,eth:[IF[b][a],IF[a][b],'0x0800 IPv4'],ip:[src,dst,ttl,pk.p==='tcp'?'6 TCP':'17 UDP',i>1?'recomputed':'from sender'],
+   l4:pk.p==='tcp'?[sp,dp,...pk.tcp]:[sp,dp],app:pk.app});
+ }
+ return out;
+}
+const up=(tcp,app,tok,to='SV')=>({p:'tcp',path:to==='R3'?['SN','R1','R2','R3']:['SN','R1','R2','R3','SV'],src:PRIV,dst:'192.0.2.80',sp:49152,dp:80,tcp,app,tok});
+const down=(tcp,app,tok)=>({p:'tcp',path:['SV','R3','R2','R1','SN'],src:'192.0.2.80',dst:PUB,sp:80,dp:40002,tcp,app,tok});
+
+/* ---------------- initial state of all devices ---------------- */
+const INIT={arpSN:[],dnsSN:[],mac:[],arpR1:[['203.0.113.18',MAC.R2a]],nat:[],arpR3:[['203.0.113.21',MAC.R2c]],arpSV:[],
+ dnsC:[['lab.example.com','A','192.0.2.80']],
+ tcpC:{State:'CLOSED',Local:'–',Remote:'–','SND.NXT':'–','RCV.NXT':'–'},
+ tcpS:{State:'LISTEN',Local:'192.0.2.80:80',Remote:'*:*','SND.NXT':'–','RCV.NXT':'–'},log:[]};
+
+/* ---------------- the steps ---------------- */
+const S=[
+{ph:'Start',t:'One reading, one HTTP request',pk:[],
+x:`<p>The ESP32-C3 sensor node wants to <code>POST</code> one temperature reading to <code>http://lab.example.com/api/readings</code>. DHCP has given it 192.168.1.23/24, the gateway 192.168.1.1 and the DNS resolver 198.51.100.53. Everything else it has to find out.</p><p>Each device's tables are shown under its symbol. They hold only what was configured; the caches are empty. Press <b>Next</b> (or →) to send the first frame.</p>`,
+emb:'After every reset or Wi-Fi reconnect the caches are empty again. The first reading after boot always takes the long way shown here; later readings skip ARP and DNS.'},
+
+{ph:'ARP',t:'ARP request: who has 192.168.1.1?',pk:[{p:'arp',path:['SN','R1'],bc:1,op:'1 request',smac:MAC.SN,sip:PRIV,tmac:MAC.Z,tip:'192.168.1.1',tok:'ARP?'}],hit:{SN:1},
+ev:{SN:'198.51.100.53 is not in 192.168.1.0/24 → send to the gateway. Its MAC is unknown: DNS query waits',SW:'learned 24:0a… on port 1; broadcast → flooded to ports 2 and 3',R1:'target IP is mine → store sender, answer',PR:'not my IP → dropped'},
+x:`<p>The first packet will be the DNS query. The sensor ANDs 198.51.100.53 with its mask: 198.51.100.0 ≠ 192.168.1.0, so the destination is not on the local network and the default route applies: <b>send it to the gateway</b>.</p><p>The IP destination stays the resolver; only the Ethernet destination becomes the gateway's MAC, and that is unknown. ARP asks everybody: "Who has 192.168.1.1? Tell 192.168.1.23." The switch learns where the sender is and floods the broadcast.</p>`,
+emb:'On Wi-Fi the access point plays the switch. The 802.11 frame carries a third address (the AP), but ARP and everything above work exactly the same.',
+do:s=>{s.mac.push([MAC.SN,'1','sensor']);s.arpR1.push([PRIV,MAC.SN])}},
+
+{ph:'ARP',t:'ARP reply: 192.168.1.1 is at 98:9b:cb:01:00:01',pk:[{p:'arp',path:['R1','SN'],op:'2 reply',smac:MAC.R1l,sip:'192.168.1.1',tmac:MAC.SN,tip:PRIV,tok:'ARP'}],
+ev:{R1:'answers by unicast',SW:'learned 98:9b… on port 2; destination known → port 1 only',SN:'ARP cache filled, the waiting DNS query is released'},
+x:`<p>R1 answers directly to the sensor's MAC. The switch now knows both addresses and forwards the reply only to port 1: the printer sees nothing.</p><p>The sensor stores the mapping in its ARP cache. The entry expires after a few minutes without traffic; the next packet then triggers ARP again.</p>`,
+emb:'lwIP (ESP-IDF, Arduino) keeps 10 ARP entries for 5 minutes by default. The first packet to a new neighbour waits for one LAN round trip: well under a millisecond, but it is jitter.',
+do:s=>{s.mac.push([MAC.R1l,'2','R1']);s.arpSN.push(['192.168.1.1',MAC.R1l])}},
+
+{ph:'DNS',t:'DNS query over UDP, three hops',pk:[{p:'udp',path:['SN','R1','R2','DNS'],src:PRIV,dst:'198.51.100.53',sp:51000,dp:53,app:['DNS query','id 0x4a1f  RD\nQ lab.example.com A IN'],tok:'DNS'}],hit:{SN:1,R1:2,R2:1},
+ev:{SN:'UDP 51000 → 53, no connection',SW:'known MACs: port 1 → port 2',R1:'default route, TTL 64→63, NAT: 192.168.1.23:51000 → 203.0.113.17:40001',R2:'198.51.100.0/24 is connected: deliver directly',DNS:'query from 203.0.113.17 – it never sees the private address'},
+x:`<p>Now the real packet. On every link a new Ethernet header is written: the source is the sending interface, the destination the next hop. The IP addresses travel end to end – except at R1.</p><p>192.168.1.23 is a private address that must not appear in the Internet. R1 does <b>NAT</b>: it replaces source address and port with its public address and a free port and records the mapping. Every router decrements the TTL and recomputes the header checksum. Compare the three frames on the right.</p>`,
+emb:'UDP has no retransmission. If the datagram is lost, the resolver library repeats the query after a timeout of typically 1 to 5 seconds. Resolve names once at start-up, never in the control loop.',
+do:s=>{s.nat.push(['UDP','.1.23:51000','.0.113.17:40001','→ DNS :53'])}},
+
+{ph:'DNS',t:'DNS response: lab.example.com is 192.0.2.80',pk:[{p:'udp',path:['DNS','R2','R1','SN'],src:'198.51.100.53',dst:PUB,sp:53,dp:40001,app:['DNS response','id 0x4a1f  QR RD RA\nA lab.example.com 192.0.2.80 TTL 300'],tok:'DNS'}],hit:{R2:0,R1:0,SN:0},
+ev:{DNS:'answer from its cache',R2:'203.0.113.16/30 connected → R1',R1:'NAT table: 203.0.113.17:40001 belongs to 192.168.1.23:51000 → rewrite destination',SN:'id 0x4a1f matches; cached for 300 s'},
+x:`<p>The resolver has the record cached and answers at once. On the way back R1 finds the mapping in its NAT table and rewrites the <b>destination</b> back to the private address and port. A packet from outside without a matching entry is dropped here – that is why a device behind NAT cannot be reached from the Internet without port forwarding.</p>`,
+emb:'lwIP caches 4 names by default. A device that sends every 10 s but resolves the name each time pays one extra round trip per reading.',
+do:s=>{s.dnsSN.push(['lab.example.com','192.0.2.80','300 s'])}},
+
+{ph:'Handshake',t:'SYN: open a TCP connection',pk:[up(['SYN',C0,0,'64240',OPT],null,'SYN','R3')],hit:{SN:1,R1:2,R2:3},
+ev:{SN:'state SYN-SENT, retransmission timer started',R1:'2nd NAT entry, now TCP: …:49152 → 203.0.113.17:40002',R2:'192.0.2.0/24 via 203.0.113.22 → next hop R3',R3:'192.0.2.80 is on my LAN, but its MAC is unknown → SYN waits'},
+x:`<p>TCP to 192.0.2.80, port 80. The ARP cache hits now, so the frame leaves at once. The SYN carries the initial sequence number and the options: maximum segment size, selective acknowledgements, window scaling.</p><p>R2 does not know the server's network directly; its route says: via R3. At R3 the packet has arrived on the server's LAN – and R3 has to ask for the server's MAC address first.</p>`,
+emb:'If the SYN is lost, the connection attempt stalls for the full retransmission timeout: 1 s, then 2 s, then 4 s. A lost SYN is the worst case for connection set-up time.',
+do:s=>{Object.assign(s.tcpC,{State:'SYN-SENT',Local:PRIV+':49152',Remote:'192.0.2.80:80','SND.NXT':C1});s.nat.push(['TCP','.1.23:49152','.0.113.17:40002','→ server :80'])}},
+
+{ph:'Handshake',t:'ARP on the server LAN',pk:[{p:'arp',path:['R3','SV'],bc:1,op:'1 request',smac:MAC.R3b,sip:'192.0.2.1',tmac:MAC.Z,tip:'192.0.2.80',tok:'ARP?'},{p:'arp',path:['SV','R3'],op:'2 reply',smac:MAC.SV,sip:'192.0.2.80',tmac:MAC.R3b,tip:'192.0.2.1',tok:'ARP'}],hit:{R3:0},
+ev:{R3:'asks, stores the answer, releases the SYN',SV:'stores R3\u2019s mapping from the request, answers'},
+x:`<p>The same exchange as in steps 1 and 2, on a different link. ARP never crosses a router: each link resolves only its own next hop.</p>`,
+emb:'A router queues only a few packets per unresolved neighbour and drops the rest. Here only the SYN waits.',
+do:s=>{s.arpR3.push(['192.0.2.80',MAC.SV]);s.arpSV.push(['192.0.2.1',MAC.R3b])}},
+
+{ph:'Handshake',t:'The SYN reaches the server',pk:[{p:'tcp',path:['R3','SV'],src:PUB,dst:'192.0.2.80',sp:40002,dp:80,tcp:['SYN',C0,0,'64240',OPT],tok:'SYN',ttl:61}],hit:{R3:0},
+ev:{R3:'TTL 62→61, new Ethernet header',SV:'LISTEN socket on port 80 → new connection SYN-RCVD'},
+x:`<p>After three routers the SYN arrives with TTL 61. The server's kernel has a socket in LISTEN on port 80. It creates a connection in SYN-RECEIVED and answers – the application is not involved yet. The remote address it stores is the public NAT address.</p>`,
+emb:'A server on the ESP32 itself would need a listening socket and a public address or port forwarding – this is why devices usually connect out to a server or broker.',
+do:s=>{Object.assign(s.tcpS,{State:'SYN-RCVD',Remote:PUB+':40002','RCV.NXT':C1})}},
+
+{ph:'Handshake',t:'SYN-ACK back to the sensor',pk:[down(['SYN, ACK',S0,C1,'65160',OPT],null,'SYN-ACK')],hit:{R3:1,R2:0,R1:0},
+ev:{SV:'own ISN 5000, acknowledges 1001',R1:'NAT: …:40002 → 192.168.1.23:49152',SN:'SYN acknowledged → ESTABLISHED'},
+x:`<p>The server chooses its own initial sequence number and acknowledges the client's: ack = 1001, because a SYN occupies one sequence number. Each direction has its own numbering.</p><p>Every router decides again on the way back. In the Internet the return path is often a different one, so the delay can differ per direction.</p>`,
+do:s=>{Object.assign(s.tcpS,{'SND.NXT':S1});Object.assign(s.tcpC,{State:'ESTABLISHED','RCV.NXT':S1})}},
+
+{ph:'Handshake',t:'ACK: handshake complete',pk:[up(['ACK',C1,S1,'1004 (×64)'],null,'ACK')],hit:{SN:1,R1:2,R2:3,R3:0},
+ev:{SN:'nothing to wait for: all caches filled',SV:'ESTABLISHED, accept() returns'},
+x:`<p>The third segment carries no data and needs no sequence number of its own. When it arrives, the server is ESTABLISHED and the application's <code>accept()</code> returns.</p><p>All caches are filled: this frame crosses all four links without waiting anywhere.</p>`,
+emb:'The handshake costs one full round trip before the first byte can leave. A sensor that opens a new connection for every reading pays it every time – keep the connection open, or use MQTT over one long-lived connection.',
+do:s=>{Object.assign(s.tcpS,{State:'ESTABLISHED'})}},
+
+{ph:'Data',t:'HTTP POST: the reading',pk:[up(['PSH, ACK',C1,S1,'1004'],['HTTP request',REQ],'POST')],hit:{SN:1,R1:2,R2:3,R3:0},
+ev:{SN:`${L1} bytes, seq ${C1}…${CE-1}`,SV:'data to the application: POST /api/readings'},
+x:`<p>Now the payload: ${L1} bytes of HTTP, of which ${REQ_BODY.length} bytes are the JSON reading. They are numbered ${C1} to ${CE-1}, so the sensor's next sequence number becomes ${CE}.</p><p>With HTTPS a TLS handshake (one more round trip) would come first and this payload would be encrypted; the TCP and IP headers would look the same.</p>`,
+emb:`Overhead: ${REQ_BODY.length} bytes of reading need ${L1} bytes of HTTP and 54 bytes of Ethernet, IP and TCP headers. For small, frequent values MQTT or a binary format over UDP is far leaner.`,
+do:s=>{s.tcpC['SND.NXT']=CE;s.tcpS['RCV.NXT']=CE;s.log.push('POST /api/readings  t_c=21.5')}},
+
+{ph:'Data',t:'HTTP response: 201 Created',pk:[down(['PSH, ACK',S1,CE,'509'],['HTTP response',RSP],'201')],hit:{R3:1,R2:0,R1:0},
+ev:{SV:'stored the reading, answers 201',SN:`request acknowledged (ack ${CE}); ${L2} bytes of response`},
+x:`<p>The response acknowledges the request at the same time (ack = ${CE}): no separate ACK is needed, it rides along with the data (piggybacking).</p><p><code>Connection: close</code> tells the client that the server will close the connection after this response.</p>`,
+do:s=>{s.tcpS['SND.NXT']=SE;s.tcpC['RCV.NXT']=SE;s.log.push('→ 201 Created')}},
+
+{ph:'Close',t:'The server closes first (FIN)',pk:[down(['FIN, ACK',SE,CE,'509'],null,'FIN')],hit:{R3:1,R2:0,R1:0},
+ev:{SV:'close(): FIN-WAIT-1',SN:'read() returns 0 = end of stream → CLOSE-WAIT'},
+x:`<p>Because of <code>Connection: close</code> the server application closes the socket. Its FIN occupies one sequence number (${SE}). On the sensor, the next <code>read()</code> returns 0: end of stream.</p>`,
+emb:'Who closes first ends in TIME-WAIT and keeps the connection entry for 2 × MSL. Letting the server close spares the small RAM of the ESP32 (lwIP: TIME-WAIT 2 minutes, only a few TCP control blocks).',
+do:s=>{Object.assign(s.tcpS,{State:'FIN-WAIT-1','SND.NXT':SE+1});Object.assign(s.tcpC,{State:'CLOSE-WAIT','RCV.NXT':SE+1})}},
+
+{ph:'Close',t:'Sensor: ACK + FIN in one segment',pk:[up(['FIN, ACK',CE,SE+1,'1004'],null,'FIN')],hit:{SN:1,R1:2,R2:3,R3:0},
+ev:{SN:'close(): LAST-ACK',SV:'ACK + FIN received → TIME-WAIT'},
+x:`<p>The sensor application closes as well. The kernel combines the acknowledgement of the server's FIN (ack = ${SE+1}) with its own FIN (seq ${CE}). The server goes to TIME-WAIT.</p>`,
+do:s=>{Object.assign(s.tcpC,{State:'LAST-ACK','SND.NXT':CE+1});Object.assign(s.tcpS,{State:'TIME-WAIT','RCV.NXT':CE+1})}},
+
+{ph:'Close',t:'The last ACK',pk:[down(['ACK',SE+1,CE+1,'509'],null,'ACK')],hit:{R3:1,R2:0,R1:0},
+ev:{SN:'connection deleted: CLOSED',SV:'TIME-WAIT for 2 × MSL',R1:'saw both FINs → shortens the NAT entry'},
+x:`<p>The sensor receives the last ACK and deletes the connection. The server keeps it in TIME-WAIT for twice the maximum segment lifetime, so that a delayed duplicate cannot be taken for data of a new connection with the same addresses and ports.</p>`,
+do:s=>{Object.assign(s.tcpC,{State:'CLOSED'});s.nat[1][3]+=', closing'}},
+
+{ph:'Summary',t:'What changed on the way, and what it cost',pk:[],sum:1,
+x:`<p>The reading took 4 ARP frames, 2 DNS datagrams and 9 TCP segments. The Ethernet header is rebuilt on every link, the TTL drops by one per router, and source address and port change exactly once: at the NAT router, the edge of the private network.</p><p>Before the server had the reading, the sensor waited for one ARP exchange on the LAN, one DNS round trip, one round trip for the handshake and half a round trip for the request; R3 added an ARP exchange on the server LAN.</p>`,
+emb:'Rules for a connected sensor: fill the ARP and DNS caches once, keep the connection open, send several readings per request, and expect every queue on the path to add delay you do not control.'}
+];
+const PH=['Start','ARP','DNS','Handshake','Data','Close','Summary'];
+const PHC={Start:'vio',ARP:'arp',DNS:'l7',Handshake:'l4',Data:'l7',Close:'l4',Summary:'vio'};
+
+/* ---------------- state per step ---------------- */
+const clone=o=>JSON.parse(JSON.stringify(o));
+const ST=[];{let s=clone(INIT);S.forEach(st=>{st.do&&st.do(s);ST.push(clone(s))})}
+S.forEach(st=>{st.fr=st.pk.map(pk=>{const f=frames(pk);if(pk.ttl)f.forEach(x=>x.ip&&(x.ip[2]=pk.ttl,x.ip[4]='recomputed'));return f})});
+
+/* ---------------- helpers ---------------- */
+const short=v=>String(v).replace(/^([0-9a-f]{2}:){5}[0-9a-f]{2}$/,m=>'…'+m.slice(9)).replace('connected','conn.');
+const esc=v=>String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=id=>document.getElementById(id);
+const svg=$('svg'),net=$('net');
+let cur=0,pos={},raf=0,T=[],tDur=1,t0=0,activeHop=-1,osiNow=null;
+const reduce=matchMedia('(prefers-reduced-motion: reduce)');
+
+function icon(t){
+ const st='stroke="var(--ink)" stroke-width="1.4" stroke-linejoin="round"';
+ if(t==='mcu'){let p='';for(let i=0;i<4;i++)p+=`<line x1="${-13+i*8.6}" x2="${-13+i*8.6}" y1="-17" y2="-21" stroke="var(--ink)" stroke-width="1.4"/><line x1="${-13+i*8.6}" x2="${-13+i*8.6}" y1="13" y2="17" stroke="var(--ink)" stroke-width="1.4"/>`;
+  return `${p}<rect x="-20" y="-17" width="40" height="30" rx="3" fill="var(--dev)" ${st}/><rect x="-11" y="-10" width="16" height="16" rx="1.5" fill="var(--devtop)" ${st}/><path d="M9-8q6 0 6 6M9-12q10 0 10 10" fill="none" stroke="var(--cyan)" stroke-width="1.6" stroke-linecap="round"/>`}
+ if(t==='pr')return `<rect x="-9" y="-14" width="18" height="9" fill="var(--bg)" ${st}/><rect x="-16" y="-6" width="32" height="14" rx="2.5" fill="var(--dev)" ${st}/><rect x="-9" y="4" width="18" height="8" fill="var(--bg)" ${st}/>`;
+ if(t==='sw'){let p='';for(let i=0;i<5;i++)p+=`<rect x="${-18+i*7.5}" y="-1" width="5" height="5" fill="var(--devtop)" stroke="var(--ink)" stroke-width=".8"/>`;return `<rect x="-24" y="-10" width="48" height="19" rx="3" fill="var(--dev)" ${st}/>${p}<path d="M-4-10v-8M-4-18l-4 3M-4-18l4 3" fill="none" stroke="var(--cyan)" stroke-width="1.4"/>`}
+ if(t==='rt')return `<path d="M-20 -4v10a20 7.5 0 0 0 40 0v-10" fill="var(--dev)" ${st}/><ellipse cx="0" cy="-4" rx="20" ry="7.5" fill="var(--devtop)" ${st}/><path d="M-10-4h20M5-7l6 3-6 3M-5-7l-6 3 6 3" fill="none" stroke="var(--vio)" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>`;
+ let r=`<rect x="-14" y="-19" width="28" height="38" rx="3" fill="var(--dev)" ${st}/>`;for(let i=0;i<3;i++)r+=`<line x1="-9" x2="4" y1="${-10+i*10}" y2="${-10+i*10}" stroke="var(--ink)" stroke-width="1.2"/><circle cx="8" cy="${-10+i*10}" r="1.8" fill="var(--cyan)"/>`;return r;
+}
+/* nodes visited by an animated packet (switch inserted between sensor and R1) */
+function hopsOf(pk){const p=[];pk.path.forEach((n,i)=>{if(i&&((n==='R1'&&pk.path[i-1]==='SN')||(n==='SN'&&pk.path[i-1]==='R1')))p.push('SW');p.push(n)});return p}
+function topOf(pk,n,i,arr){
+ const end=i===0||i===arr.length-1;
+ if(pk.p==='arp')return n==='SW'?2:end?3:2;
+ if(end&&n!=='R3')return pk.app?7:4;
+ if(n==='R1'&&(arr.includes('SN')))return 4;     // NAT rewrites ports
+ return TOP[n];
+}
+/* timeline: node phases (stack down/up) and wire phases */
+function buildTimeline(){
+ const st=S[cur];T=[];let t=0;const LS=reduce.matches?0:85,WS=reduce.matches?0:520;
+ st.pk.forEach((pk,pi)=>{const p=hopsOf(pk);
+  p.forEach((n,i)=>{const top=topOf(pk,n,i,p);
+   const seq=i===0?range(top,1):i===p.length-1?range(1,top):[...range(1,top),...range(top-1,1)];
+   seq.forEach(l=>{T.push({k:'n',n,l,top,t,d:LS,pi,last:i===p.length-1,first:i===0});t+=LS});
+   // L3 link index = number of non-switch nodes up to here, minus one
+   if(i<p.length-1){T.push({k:'w',a:n,b:p[i+1],t,d:WS,pi,hop:p.slice(0,i+1).filter(x=>x!=='SW').length-1});t+=WS}
+  });
+ });
+ tDur=Math.max(1,t);
+}
+function range(a,b){const r=[];if(a<=b)for(let i=a;i<=b;i++)r.push(i);else for(let i=a;i>=b;i--)r.push(i);return r}
+function hopIndex(pi,hop){let k=0;for(let i=0;i<pi;i++)k+=S[cur].fr[i].length;return k+hop}
+
+/* ---------------- drawing the network ---------------- */
+function draw(){
+ const W=net.clientWidth,H=net.clientHeight,st=S[cur];const cw=W/7,yM=H*.36,yL=H*.78;
+ COLS.forEach((k,i)=>pos[k]=[cw*(i+.5),k==='DNS'?yL:yM]);pos.PR=[pos.SW[0]+cw*.36,yL];
+ const act=new Set();st.pk.forEach(pk=>hopsOf(pk).forEach(n=>act.add(n)));Object.keys(st.ev||{}).forEach(n=>act.add(n));
+ const P=pos;let o='';
+ const z=[[0,(P.R1[0]),'zp','private LAN 192.168.1.0/24'],[P.R1[0],P.R3[0],'zi','Internet'],[P.R3[0],W,'zh','hoster LAN 192.0.2.0/24']];
+ z.forEach(([a,b,c,l])=>o+=`<rect x="${a}" y="0" width="${b-a}" height="${H}" fill="var(--${c})"/><text x="${a+8}" y="${H-6}" fill="var(--muted)" font-size="12">${l}</text>`);
+ E.forEach(([a,b,l])=>{const[x1,y1]=P[a],[x2,y2]=P[b];o+=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="var(--line)" stroke-width="4" stroke-linecap="round"/>`;
+  if(l&&cw>150&&!l.startsWith('port'))o+=y1===y2?`<text x="${(x1+x2)/2}" y="${y1-8}" text-anchor="middle" fill="var(--muted)" class="mono">${l}</text>`:''});
+ for(const k in N){const[x,y]=P[k],n=N[k],on=act.has(k);
+  o+=`<g transform="translate(${x},${y})">${on?`<circle r="27" fill="var(--vio)" opacity=".13"/><circle r="27" fill="none" stroke="var(--vio)" stroke-width="1.5"/>`:''}${icon(n.ic)}</g>`;
+  if(k==='PR'){const ev=st.ev&&st.ev.PR;o+=`<text x="${x+24}" y="${y+4}" fill="var(--muted)">${ev?'printer: '+esc(ev):'printer'}</text>`}
+  else if(k==='DNS')o+=`<text x="${x+26}" y="${y+4}" fill="var(--ink)">DNS</text>`;
+ }
+ o+='<g id="toks"></g>';svg.innerHTML=o;place(currentT());
+}
+function currentT(){return Math.min(tDur,performance.now()-t0)}
+function place(t){
+ const tg=svg.querySelector('#toks');if(!tg)return;const st=S[cur];
+ let seg=T.find(s=>t>=s.t&&t<s.t+s.d)||T[T.length-1];
+ if(!seg){tg.innerHTML='';setOsi(null);setHop(-1);return}
+ const pk=st.pk[seg.pi],c=pk.p==='arp'?'var(--arp)':pk.app?'var(--l7)':'var(--l4)',w=pk.tok.length*8.2+14;
+ const tok=(x,y,op=1)=>`<g transform="translate(${x},${y})" opacity="${op}"><rect x="${-w/2}" y="-11" width="${w}" height="22" rx="5" fill="${c}" stroke="var(--bg)" stroke-width="2"/><text y="4.5" text-anchor="middle" fill="var(--bg)" style="stroke:none;font:600 12px var(--fm)">${esc(pk.tok)}</text></g>`;
+ let h='';
+ if(seg.k==='w'){const f=Math.min(1,(t-seg.t)/seg.d),[x1,y1]=pos[seg.a],[x2,y2]=pos[seg.b];h=tok(x1+(x2-x1)*f,y1+(y2-y1)*f);
+  if(pk.bc&&seg.a==='SW'){const[x3,y3]=pos.PR;h+=tok(x1+(x3-x1)*f,y1+(y3-y1)*f,.75)}
+  setHop(hopIndex(seg.pi,seg.hop));setOsi({n:null,a:seg.a,b:seg.b,l:1,pk})}
+ else{const[x,y]=pos[seg.n];h=tok(x,y-30);setOsi({n:seg.n,l:seg.l,top:seg.top,pk,first:seg.first,last:seg.last});
+  if(t>=tDur)setHop(-1)}
+ tg.innerHTML=h;
+}
+function animate(){cancelAnimationFrame(raf);buildTimeline();t0=performance.now()-(reduce.matches?tDur:0);
+ const tick=()=>{const t=currentT();place(t);if(t<tDur)raf=requestAnimationFrame(tick)};raf=requestAnimationFrame(tick)}
+
+/* ---------------- frames per hop ---------------- */
+function grp(c,name,fields,prev){
+ return `<div class="grp" style="--c:var(--${c})"><i>${name}</i>${fields.map(([k,v],i)=>{const ch=prev&&prev[i]!==undefined&&String(prev[i][1])!==String(v);return `<div class="f${ch?' chg':''}"><span>${esc(k)}</span><b>${esc(v)}</b></div>`}).join('')}</div>`;
+}
+function fieldsOf(f){
+ const g=[];g.push(['l2','Ethernet',[['dst',f.eth[0]],['src',f.eth[1]],['type',f.eth[2]]]]);
+ if(f.arp)g.push(['arp','ARP',[['op',f.arp[0]],['sender MAC',f.arp[1]],['sender IP',f.arp[2]],['target MAC',f.arp[3]],['target IP',f.arp[4]]]]);
+ if(f.ip)g.push(['l3','IPv4',[['src',f.ip[0]],['dst',f.ip[1]],['TTL',f.ip[2]],['proto',f.ip[3]],['checksum',f.ip[4]]]]);
+ if(f.l4&&f.l4.length===2)g.push(['l4','UDP',[['src port',f.l4[0]],['dst port',f.l4[1]]]]);
+ if(f.l4&&f.l4.length>2){const x=[['src port',f.l4[0]],['dst port',f.l4[1]],['flags',f.l4[2]],['seq',f.l4[3]],['ack',f.l4[4]],['window',f.l4[5]]];if(f.l4[6])x.push(['options',f.l4[6]]);g.push(['l4','TCP',x])}
+ return g;
+}
+function sizeOf(f){const pl=f.app?f.app[1].length:0,l4=f.l4?(f.l4.length===2?8:20+(f.l4[6]?12:0)):0,ip=f.ip?20+l4+pl:28;return{pl,tot:Math.max(60,14+ip)+4}}
+function framesHTML(){
+ const st=S[cur];
+ if(st.sum)return sumHTML();
+ if(!st.fr.length)return `<h3>Frames on the links</h3><p>No frame yet. Each step shows here the frame on every link it crosses, as it was sent on that link.</p><p class="key"><mark>highlighted</mark> = changed against the previous link</p>`;
+ let k=0;
+ return `<h3>Frames on the links</h3>`+st.fr.map(fr=>fr.map((f,i)=>{const g=fieldsOf(f),pg=i?fieldsOf(fr[i-1]):null,s=sizeOf(f);const idx=k++;
+  return `<div class="hop${idx===activeHop?' act':''}" data-h="${idx}"><div class="lk">${esc(N[f.a].n)} → ${esc(N[f.b].n)}<small>${f.sw?'through the switch (unchanged) · ':''}${f.nat?'NAT · ':''}${s.tot} bytes on the wire</small></div><div class="lay">${g.map((x,j)=>grp(x[0],x[1],x[2],pg&&pg[j]&&pg[j][1]===x[1]?pg[j][2].map(y=>y):null)).join('')}</div>${f.app?`<pre class="app">${esc(f.app[0])} · ${s.pl} bytes\n${esc(show(f.app[1]))}</pre>`:''}</div>`}).join('')).join('')+
+ `<p class="key"><mark>highlighted</mark> = changed against the previous link</p>`;
+}
+function sumHTML(){
+ const f=frames(up(['SYN',C0,0,'64240',OPT],null,'SYN'));
+ const rows=f.map((x,i)=>{const p=i?f[i-1]:null,c=(v,w)=>`<td${p&&String(v)!==String(w)?' style="background:var(--chg);color:var(--chgink)"':''}>${esc(v)}</td>`;
+  return `<tr><td>${esc(N[x.a].n)} → ${esc(N[x.b].n)}</td>${c(x.eth[0],p&&p.eth[0])}${c(x.eth[1],p&&p.eth[1])}${c(x.ip[0],p&&p.ip[0])}${c(x.ip[2],p&&p.ip[2])}${c(x.l4[0],p&&p.l4[0])}</tr>`}).join('');
+ const B=[['ARP on the LAN',.5,'arp'],['DNS round trip',20,'l7'],['TCP handshake',20,'l4'],['ARP at R3',.5,'arp'],['request to server',10,'l7']],mx=20;
+ return `<h3>The SYN on its four links</h3><div style="overflow-x:auto"><table><tr><td></td><td>Eth dst</td><td>Eth src</td><td>IP src</td><td>TTL</td><td>src port</td></tr>${rows}</table></div>
+ <h3 style="margin-top:8px">Waiting before the server has the reading</h3><div class="bud">${B.map(([n,v,c])=>`<div><span>${n}</span><i style="--c:var(--${c});width:${Math.max(1,v/mx*100)}%"></i><span class="m">${v} ms</span></div>`).join('')}</div>
+ <p class="key">example round-trip time 20 ms to the Internet, 0.5 ms on the LAN</p>`;
+}
+function setHop(i){if(i===activeHop)return;activeHop=i;document.querySelectorAll('.hop').forEach(h=>h.classList.toggle('act',+h.dataset.h===i))}
+
+/* ---------------- OSI panel ---------------- */
+function osiStatic(){
+ return `<h3>OSI layer</h3><p class="where" id="where"></p><div class="stack" id="stack">${[7,6,5,4,3,2,1].map(l=>`<div class="lv" data-l="${l}" style="--c:var(--${LCOL[l]})"><b>${l}</b><span>${LNAME[l]}</span></div>`).join('')}</div>
+ <p class="tcp4">TCP/IP: 5–7 Application · 4 Transport · 3 Internet · 1–2 Link</p><div class="trace" id="trace"></div>`;
+}
+function setOsi(o){
+ const key=o?[o.n,o.a,o.b,o.l,o.top].join():'';if(key===osiNow)return;osiNow=key;
+ const w=$('where'),stk=$('stack');if(!w)return;
+ const st=S[cur];
+ if(!o){w.textContent=st.sum?'Hosts work on all layers, routers up to 3 (NAT 4), the switch on 2.':'Decisions inside the devices; nothing on the wire.';stk.querySelectorAll('.lv').forEach(e=>e.className='lv');return}
+ const isArp=o.pk.p==='arp';
+ if(o.n===null){w.innerHTML=`on the wire ${esc(N[o.a].n)} → ${esc(N[o.b].n)}<br><span style="color:var(--muted)">bits on the medium</span>`}
+ else{const top=o.top,what=o.n==='SW'?'switch: reads only the Ethernet header':o.n==='R1'&&top===4?'router + NAT: rewrites IP and port':top===3&&!isArp?'router: reads the IP header':isArp?'ARP: between layer 2 and 3, asks for a MAC address':o.first?'sender: encapsulates top → bottom':'receiver: decapsulates bottom → top';
+  w.innerHTML=`${esc(N[o.n].n)} · layer ${o.l}<br><span style="color:var(--muted)">${what}</span>`}
+ stk.querySelectorAll('.lv').forEach(e=>{const l=+e.dataset.l;e.className='lv'+(l===o.l?' now':o.n&&l<=o.top?' in':'')});
+}
+function traceHTML(){
+ const st=S[cur];if(!st.pk.length)return'';
+ return `<div style="font:600 .85em var(--fd);margin-bottom:2px">highest layer per device</div>`+st.pk.map(pk=>{const p=hopsOf(pk);return p.map((n,i)=>{const t=topOf(pk,n,i,p);return `<div><span>${n==='SN'?'sensor':n==='SV'?'server':n}</span><i style="width:${t/7*100}%;background:var(--${LCOL[t]})" title="layer ${t}"></i></div>`}).join('')}).join('<hr style="border:0;border-top:1px solid var(--line);margin:3px 0">');
+}
+
+/* ---------------- device cards ---------------- */
+const D={
+ SN:{s:'192.168.1.23/24 · …12:34:56',sec:[['Routing','rt',['Prefix','Next hop']],['ARP cache','arpSN',['IP','MAC']],['DNS cache','dnsSN',['Name','Address','TTL']],['TCP connection','tcpC']]},
+ SW:{s:'ports 1 sensor · 2 R1 · 3 printer',sec:[['MAC table','mac',['MAC','Port','']]]},
+ R1:{s:'lan .1.1 · wan 203.0.113.17',sec:[['Routing','rt',['Prefix','Next hop']],['ARP cache','arpR1',['IP','MAC']],['NAT table','nat',['','Inside','Outside','Remote']]]},
+ R2:{s:'.18 · 198.51.100.1 · .21',sec:[['Routing','rt',['Prefix','Next hop']]]},
+ DNS:{s:'198.51.100.53',sec:[['Records','dnsC',['Name','','Address']]]},
+ R3:{s:'203.0.113.22 · lan 192.0.2.1',sec:[['Routing','rt',['Prefix','Next hop']],['ARP cache','arpR3',['IP','MAC']]]},
+ SV:{s:'192.0.2.80 · …80:00:80',sec:[['ARP cache','arpSV',['IP','MAC']],['TCP socket (port 80)','tcpS'],['Application log','log']]}
+};
+function cardsHTML(){
+ const st=S[cur],now=ST[cur],prev=cur?ST[cur-1]:INIT,act=new Set();st.pk.forEach(pk=>hopsOf(pk).forEach(n=>act.add(n)));Object.keys(st.ev||{}).forEach(n=>act.add(n));
+ return COLS.map(k=>{const d=D[k],ev=st.ev&&st.ev[k];
+  return `<section class="card${act.has(k)?' on':''}"><h3>${esc(N[k].n)}</h3><p class="sub">${esc(d.s)}</p>${ev?`<p class="ev">${esc(ev)}</p>`:''}${d.sec.map(([h,key,cols])=>{
+   let rows;
+   if(key==='rt'){const hh=st.hit&&st.hit[k];rows=RT[k].map((r,i)=>`<tr class="${hh===i?'hit':''}">${r.map(v=>`<td>${esc(short(v))}</td>`).join('')}</tr>`).join('')}
+   else if(key==='log'){rows=now.log.length?now.log.map((v,i)=>`<tr class="${i>=prev.log.length?'new':''}"><td>${esc(v)}</td></tr>`).join(''):`<tr><td class="empty">no request yet</td></tr>`}
+   else if(!cols){const a=now[key],b=prev[key];rows=Object.keys(a).map(x=>`<tr class="${String(a[x])!==String(b[x])?'new':''}"><td>${x}</td><td>${esc(a[x])}</td></tr>`).join('')}
+   else{const pj=new Set(prev[key].map(r=>JSON.stringify(r)));rows=now[key].length?now[key].map(r=>`<tr class="${pj.has(JSON.stringify(r))?'':'new'}">${r.map(v=>`<td>${esc(short(v))}</td>`).join('')}</tr>`).join(''):`<tr><td class="empty" colspan="${cols.length}">empty</td></tr>`}
+   return `<h4>${h}</h4><table>${rows}</table>`}).join('')}</section>`}).join('');
+}
+
+/* ---------------- step rendering and controls ---------------- */
+const strip=$('strip');
+strip.innerHTML=PH.map(ph=>`<div class="ph"><span>${ph}</span>${S.map((s,i)=>s.ph===ph?`<button class="dot" data-i="${i}" title="${esc(s.t)}">${i}</button>`:'').join('')}</div>`).join('');
+strip.addEventListener('click',e=>{const b=e.target.closest('.dot');if(b)go(+b.dataset.i)});
+$('frames').addEventListener('click',e=>{const h=e.target.closest('.hop');if(!h)return;highlightLink(+h.dataset.h)});
+function highlightLink(i){let k=0;const st=S[cur];for(const fr of st.fr)for(const f of fr){if(k++===i){setHop(i);const[x1,y1]=pos[f.a],[x2,y2]=pos[f.b];const g=svg.querySelector('#toks');g.innerHTML=`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="var(--vio)" stroke-width="6" stroke-linecap="round" opacity=".7"/>`;return}}}
+function render(){
+ const st=S[cur],c=PHC[st.ph];
+ $('step').innerHTML=`<p class="phase" style="--c:var(--${c})">Step ${cur} · ${st.ph}</p><h2>${esc(st.t)}</h2>${st.x}${st.emb?`<div class="emb"><b>On the ESP32.</b> ${st.emb}</div>`:''}`;
+ activeHop=-1;$('frames').innerHTML=framesHTML();$('cards').innerHTML=cardsHTML();
+ $('osi').innerHTML=osiStatic();osiNow=null;$('trace').innerHTML=traceHTML();
+ $('count').textContent=`${cur} / ${S.length-1}`;
+ $('prev').disabled=cur===0;$('next').disabled=cur===S.length-1;
+ strip.querySelectorAll('.dot').forEach(b=>{const i=+b.dataset.i;b.className='dot'+(i===cur?' cur':i<cur?' done':'');b.setAttribute('aria-current',i===cur?'step':'false')});
+ buildTimeline();draw();animate();
+}
+function go(i,fromHash){cur=Math.max(0,Math.min(S.length-1,i));render();if(!fromHash){try{history.replaceState(null,'','#step-'+cur)}catch(e){}}}
+$('prev').onclick=()=>go(cur-1);$('next').onclick=()=>go(cur+1);$('replay').onclick=()=>animate();
+let fs=0;try{fs=+localStorage.getItem('tcpwalk-fso')||0}catch(e){}
+const setFs=v=>{fs=Math.max(-5,Math.min(8,v));document.documentElement.style.setProperty('--fso',fs+'px');try{localStorage.setItem('tcpwalk-fso',fs)}catch(e){};draw()};
+$('fsm').onclick=()=>setFs(fs-1);$('fsp').onclick=()=>setFs(fs+1);setFs(fs);
+addEventListener('keydown',e=>{if(e.target.closest('input,textarea'))return;
+ if(e.key==='ArrowRight'||e.key===' '||e.key==='PageDown'){e.preventDefault();go(cur+1)}else if(e.key==='ArrowLeft'||e.key==='PageUp'){e.preventDefault();go(cur-1)}
+ else if(e.key==='Home')go(0);else if(e.key==='End')go(S.length-1);else if(e.key==='r')animate()});
+const fromHash=()=>{const m=/^#step-(\d+)$/.exec(location.hash);return m?+m[1]:null};
+addEventListener('hashchange',()=>{const h=fromHash();if(h!==null&&h!==cur)go(h,1)});
+const netRO=new ResizeObserver(()=>draw());netRO.observe(net);
+const start=d=>{const h=fromHash();go(h!==null?h:(d&&d.step)||0,h!==null)};
+window.claude?.hot?.snapshot?.(()=>({step:cur}));
+window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
+}
+</script>
+</body>
+</html>

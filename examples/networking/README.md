@@ -59,6 +59,21 @@ cargo run --bin tcp_echo_server -- 5000 &
 cargo run --bin tcp_echo_client -- 127.0.0.1:5000 hello
 ```
 
+## Interactive pages (browser, no installation)
+
+Two self-contained HTML pages in `interactive/` for the start of the chapter.
+Open them in any current browser (offline works; only the fonts are loaded
+from Google Fonts). Both fit on one screen, so nothing scrolls during the
+lecture; `A−`/`A+` change the text size for the projector.
+
+| page | content | keys |
+|---|---|---|
+| `tcpip_walkthrough.html` | an ESP32-C3 sends one reading by HTTP POST: ARP, DNS, TCP handshake, request/response, close. For each step: frames on every link (changed fields highlighted), the tables of every device (MAC table, ARP/DNS cache, routes, NAT, TCP state) and the active OSI layer. `#step-7` in the URL opens a step directly. | ← → space, Home/End, `r` replay |
+| `ethernet_collision.html` | CSMA/CD on a shared 10 Mbit/s segment: carrier sense, collision, jam, binary exponential backoff, 64-byte minimum frame. Cable view, space-time diagram, station cards, event log. Six scenarios (`#cs`, `#col`, `#col2`, `#wait`, `#short`, `#min`); fixed backoff values, or random via the checkbox. | ← → events, space play, 1–6 scenario |
+
+The collision page computes the scenarios with a 50 ns time step
+(signal time end to end 25 µs, slot 51.2 µs, IFG 9.6 µs, jam 3.2 µs).
+
 ## Tested
 
 All ESP32-C3 examples were run with `wokwi-cli` 0.27 in October 2026 (C and Rust):

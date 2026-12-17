@@ -1,0 +1,15 @@
+# measured by make_figures.py from the recordings in this folder
+UART: bit 8.68 us, frame 86.8 us, TX frame spacing min/max 86.79/86.84 us, echo delay after RX stop sample 95.5 us
+UART: "UART echo ready\r\n" = 17 bytes in 1.476 ms (11520 bytes/s)
+UART 108000 -> 115200 receiver: first bytes C8 E5 EC EC EF 20, framing errors 69 of 69
+UART 112000 -> 115200 receiver: 'Hello UART 0123456789', framing errors 0
+UART sweep (receiver clock error -> stream ok? [slower, faster]): [(2, [True, True]), (4, [True, True]), (5, [False, True]), (6, [False, False]), (8, [False, False])]
+UART start: TX low for 549.6 us before uart_init, first start bit 0.64 us later
+UART overrun model: FIFO full after 2.78 ms, 25 bytes lost in 5 ms
+I2C WHO_AM_I: S D0/A 75/A Sr D1/A 68/N P, 97.6 us, SCL period typ 2.50 us (max 3.78 after ACK)
+I2C burst: 212.8 us, az raw 16384 = 1.000 g, repeated every 500 ms
+I2C wake write (PWR_MGMT_1): 71.3 us
+I2C wrong address: S D2/N P in 26.3 us
+I2C rise times at 100 pF: 2.2 k: t_r(30-70%) = 186 ns, 4.7 k: t_r(30-70%) = 398 ns, 10 k: t_r(30-70%) = 847 ns, 50 k: t_r(30-70%) = 4237 ns
+SPI: 8 clocks, period 0.504 us (1.98 MHz; spi_init reports 1000000), byte 4.03 us, latch 8 ns wide, 0.58 us after last SCK fall; COPI changes 0 ns from SCK rise #6; transfers every 100.0 ms
+SPI latch early: latch 64 ns after 1st SCK rise; shown 00 02 04 08 10 20 40 81 00 80 40 20 10 08 04 for sent 01 02 04 08 10 20 40 80 40 20 10 08 04 02 01 (model checked against Q0-3,Q7)

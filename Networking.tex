@@ -6,6 +6,9 @@
 % examples/networking/host-c and host-rust (sockets on a PC or Replit).
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 
+% interactive pages: examples/networking/interactive (open in a browser)
+\newcommand{\ghnet}{https://github.com/mopfeil/EmbeddedComputing/blob/main/examples/networking}
+
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
 \section{Networks in Embedded Systems}
 %%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
@@ -24,6 +27,216 @@ or on Replit.
 \newpage}
 
 \begin{description}
+\item[{\rot\bf Layer models}]~\\[-\lblskip]
+\bi
+	\ite communication is split into layers; each layer uses the services of the layer below and offers a service to the layer above
+	\ite a layer can be replaced without changing the others (Wi-Fi instead of Ethernet, IPv6 instead of IPv4)
+	\ite the \textbf{OSI model} (7 layers) is the reference for terminology; the internet uses the simpler \textbf{TCP/IP model} (4 layers)
+\ei
+% not floating: a float placed on the first page of the chapter goes to the next page
+\begin{center}\makeatletter\def\@captype{figure}\makeatother
+\adjustbox{max width=0.85\textwidth,max totalheight=0.4\textheight}{%
+\begin{tikzpicture}[font=\sffamily\small,
+	osi/.style={draw,thick,minimum width=34mm,minimum height=7mm,fill=gray!8},
+	tcp/.style={draw,thick,minimum width=34mm,fill=rwucyan!8,align=center},
+	ex/.style={anchor=west,font=\sffamily\scriptsize,align=left}]
+	\foreach \n/\name in {7/Application,6/Presentation,5/Session,4/Transport,3/Network,2/Data link,1/Physical}
+		\node[osi] (o\n) at (0,{(\n-1)*0.7}) {\n\ \ \name};
+	\node[above] at (0,4.95) {\textbf{OSI}};
+	\node[tcp,minimum height=21mm] (ta) at (4.2,4.2) {Application};
+	\node[tcp,minimum height=7mm] (tt) at (4.2,2.1) {Transport};
+	\node[tcp,minimum height=7mm] (tn) at (4.2,1.4) {Internet};
+	\node[tcp,minimum height=14mm] (tl) at (4.2,0.35) {Link};
+	\node[above] at (4.2,4.95) {\textbf{TCP/IP}};
+	\node[ex] at (6.1,4.2) {HTTP, MQTT, DNS, NTP, DHCP};
+	\node[ex] at (6.1,2.1) {TCP, UDP};
+	\node[ex] at (6.1,1.4) {IPv4, IPv6, ICMP, (ARP)};
+	\node[ex] at (6.1,0.35) {Ethernet, Wi-Fi (802.11)};
+	\node[above,font=\sffamily\scriptsize] at (7.2,4.95) {\textbf{our ESP32 examples}};
+\end{tikzpicture}}
+\caption{OSI reference model and the TCP/IP model with the protocols used in this chapter}
+\end{center}
+\os{\newpage}
+
+\item[{\rot\bf TCP/IP on the OSI layers: who reads what}]~\\[-\lblskip]
+\begin{center}
+{\small\renewcommand{\arraystretch}{1.25}
+\begin{tabular}{|c|l|l|l|l|l|}
+\hline
+\textbf{OSI} & \textbf{TCP/IP} & \textbf{data unit} & \textbf{address} & \textbf{examples} & \textbf{works up to here} \\
+\hline
+5--7 & Application & message & name, URL & HTTP, MQTT, DNS & end devices (hosts) \\
+4 & Transport & segment / datagram & port & TCP, UDP & hosts; NAT router \\
+3 & Internet & packet & IP address & IPv4, IPv6, ICMP & router \\
+2 & Link & frame & MAC address & Ethernet, Wi-Fi, ARP & switch, access point \\
+1 & Link & bits & -- & cable, radio & repeater, hub \\
+\hline
+\end{tabular}}
+\end{center}
+\bi
+	\ite each layer has its own \textbf{data unit} and its own kind of \textbf{address}
+	\ite MAC address: valid on one link only -- IP address: the device in the whole internet -- port: the program (socket) on the device
+	\ite a device ``works up to'' a layer: it reads and changes the headers up to that layer and passes the rest on unchanged
+\ei
+\nsl{The table maps the four layers of the TCP/IP model onto the seven of the
+OSI reference model, which we use for the vocabulary: ``a layer 2 switch'', ``a
+layer 3 router''. Each layer has its own data unit and its own kind of
+address: the MAC address is valid only on one link, the IP address names the
+end device in the whole internet, the port names the program (socket) on that
+device, and names and URLs belong to the application. ARP sits in between
+layers 2 and 3: it is carried directly in Ethernet frames, but its job is to
+find the MAC address for an IP address.}
+\os{\newpage}
+
+\item[{\rot\bf One packet through the layers}]~\\[-\lblskip]
+\begin{figure}[!hbtp]
+\begin{center}
+\adjustbox{min width=\linewidth,max width=\linewidth,max totalheight=0.5\textheight}{%
+\begin{tikzpicture}[font=\sffamily\small,>=Stealth,
+	ly/.style={draw,thick,minimum width=22mm,minimum height=6mm,inner sep=1pt}]
+	\newcommand{\stack}[3]{% x, top layer (1..4), name
+		\ifnum#2>0 \node[ly,fill=gray!25] at (#1,0) {Link};\fi
+		\ifnum#2>1 \node[ly,fill=rwucyan!15] at (#1,0.6) {Internet};\fi
+		\ifnum#2>2 \node[ly,fill=rwuviolet!25] at (#1,1.2) {Transport};\fi
+		\ifnum#2>3 \node[ly,fill=green!15] at (#1,1.8) {Application};\fi
+		\node[font=\sffamily\small\bfseries,align=center] at (#1,-0.8) {#3};}
+	\stack{0}{4}{sensor node}
+	\stack{3.3}{1}{AP / switch}
+	\stack{6.6}{2}{R1}
+	\node[ly,dashed,fill=rwuviolet!8] at (6.6,1.2) {NAT: ports};
+	\stack{9.9}{2}{R2, R3}
+	\stack{13.2}{4}{web server}
+	\draw[line width=1.6pt,rwucyan,->,rounded corners=4pt] (1.25,1.8) -- (1.25,-0.42) -- (2.05,-0.42) -- (2.05,0.4) -- (4.55,0.4) -- (4.55,-0.42) -- (5.35,-0.42)
+		-- (5.35,1.6) -- (7.85,1.6) -- (7.85,-0.42) -- (8.65,-0.42) -- (8.65,1.0) -- (11.15,1.0) -- (11.15,-0.42) -- (11.95,-0.42) -- (11.95,1.8);
+	\draw[<->,rwuviolet] (1.2,2.25) -- node[above,font=\sffamily\scriptsize] {end to end: HTTP, TCP -- only the two hosts read them} (12.0,2.25);
+	\node[font=\sffamily\scriptsize,rwuviolet,align=center] at (6.6,-1.4) {every router: new TTL, next hop;\ every link: new Ethernet / Wi-Fi header};
+\end{tikzpicture}}
+\end{center}
+\end{figure}
+\bi
+	\ite switch / access point: reads the MAC address, forwards the frame unchanged
+	\ite router: new link layer header on every link, TTL $-1$, chooses the next hop by the IP address
+	\ite NAT router (home, office): additionally rewrites the source address and port
+	\ite only the two end devices read TCP and HTTP
+\ei
+\nsl{The figure shows what this means for one packet. The sensor node passes the
+data down through all layers. A switch or Wi-Fi access point reads only the
+Ethernet header and forwards the frame unchanged. A router unpacks up to the IP
+header, decides on the next hop, decrements the TTL and writes a new link layer
+header; a home or office router with NAT also rewrites the transport layer
+port. Only the two end devices look at TCP and HTTP. The interactive
+walkthrough two slides further on lets you watch all of this frame by
+frame.}
+\os{\newpage}
+
+\item[{\rot\bf Encapsulation}]~\\[-\lblskip]
+\bi
+	\ite on the way down, every layer puts its own \textbf{header} in front of the data it gets from above
+	\ite the receiver removes the headers layer by layer on the way up
+	\ite names of the data units: message (application), segment (TCP) or datagram (UDP), packet (IP), frame (link layer)
+\ei
+\begin{figure}[!hbtp]
+\begin{center}
+\resizebox{0.9\textwidth}{!}{%
+\begin{tikzpicture}[font=\sffamily\small,
+	b/.style={draw,thick,minimum height=7mm,anchor=west,inner sep=2pt}]
+	\newcommand{\app}[1]{\node[b,fill=green!15,minimum width=40mm] at (7,#1) {application data};}
+	\newcommand{\tcp}[1]{\node[b,fill=rwuviolet!25,minimum width=20mm] at (5,#1) {TCP 20};}
+	\newcommand{\ip}[1]{\node[b,fill=rwucyan!15,minimum width=20mm] at (3,#1) {IP 20};}
+	\app{3} \tcp{2} \app{2} \ip{1} \tcp{1} \app{1} \ip{0} \tcp{0} \app{0}
+	\node[b,fill=gray!25,minimum width=30mm] at (0,0) {Ethernet 14};
+	\node[b,fill=gray!25,minimum width=14mm] at (11,0) {FCS 4};
+	\foreach \y/\t in {3/message,2/segment,1/packet,0/frame} \node[left,font=\sffamily\scriptsize] at (-0.2,\y) {\t};
+\end{tikzpicture}}
+\caption{Encapsulation of application data in TCP, IPv4 and Ethernet (header sizes in bytes, minimum)}
+\end{center}
+\end{figure}
+\bi
+	\ite overhead: one byte of payload costs at least $14+20+20+4 = 58$ bytes of headers on Ethernet (plus preamble and gap) -- small values should be collected and sent together
+\ei
+\os{\newpage}
+
+\item[{\rot\bf Interactive: one HTTP request, hop by hop}]~\\[-\lblskip]
+\bi
+	\ite an ESP32-C3 sensor node sends one reading by HTTP POST to a web server: ARP, DNS, TCP handshake, request, response, close -- 15 steps
+	\ite every step animates the frames through switch, NAT router, ISP router and hoster router
+	\bi
+		\ite \textbf{frames}: the headers as sent on every link -- changed fields highlighted
+		\ite \textbf{devices}: under each symbol its tables -- MAC table, ARP and DNS cache, routing, NAT, TCP state; new entries highlighted
+		\ite \textbf{OSI}: which layer is working at the moment, and how high each device unpacks
+	\ei
+	\ite questions while stepping through
+	\bi
+		\ite which fields change on which hop -- and which never?
+		\ite why does the server never see 192.168.1.23?
+		\ite how many round trips before the server has the reading? Which of them happen only once?
+	\ei
+	\ite page: \href{\ghnet/interactive/tcpip_walkthrough.html}{\texttt{networking/interactive/tcpip\_walkthrough.html}}\\ open it in a browser; keys $\leftarrow$ $\rightarrow$, \texttt{r} = replay, A$\pm$ = text size
+\ei
+\nsl{The walkthrough is an HTML page that runs in any browser without
+installation; it fits on one screen, so nothing needs to be scrolled during
+the lecture. The scenario: the sensor node has just been configured by DHCP
+and wants to send one temperature reading to
+\texttt{http://lab.example.com/api/readings}. All caches are empty, so the
+first request takes the long way: an ARP request for the gateway's MAC
+address, a DNS query for the server's name, the TCP three-way handshake (with
+one more ARP exchange on the server's LAN), the HTTP request and response and
+the connection close. The addresses come from the ranges reserved for private
+networks and for documentation; MAC addresses, ports and sequence numbers are
+example values.
+\newline
+Things to look for: the Ethernet header is rebuilt on every link, the TTL
+drops by one in every router, and source address and port are rewritten
+exactly once, at the NAT router. The switch changes nothing. ARP never crosses
+a router. The DNS query uses UDP and needs no connection, while TCP needs a
+full round trip before the first byte of the request can leave. The ``On the
+ESP32'' boxes relate each step to the lwIP stack of the ESP32: cache sizes,
+time-outs, memory for TIME-WAIT, and why a sensor should keep its connection
+open.}
+\os{\newpage}
+
+\item[{\rot\bf Interactive: collisions on a shared Ethernet}]~\\[-\lblskip]
+\bi
+	\ite classic Ethernet: all stations on one cable (coax, hub), half duplex, 10\,Mbit/s
+	\ite access method \textbf{CSMA/CD}
+	\bi
+		\ite carrier sense: listen first, send only on a free line (after a gap of 9.6\,\textmu s)
+		\ite collision detection: keep listening while sending; on a collision send a 32 bit jam signal and stop
+		\ite binary exponential backoff: after the $n$-th collision wait $k$ slots of 51.2\,\textmu s, $k$ random from $0 \ldots 2^n-1$
+	\ei
+	\ite six scenarios: deferring, a collision, two collisions in a row, two waiting stations, a too short frame, the 64 byte minimum
+	\ite space-time diagram: the diagonal edges show that a signal needs time to reach the other stations -- that time is the window for a collision
+	\ite page: \href{\ghnet/interactive/ethernet_collision.html}{\texttt{networking/interactive/ethernet\_collision.html}}\\ keys $\leftarrow$ $\rightarrow$ = event, space = play, 1--6 = scenario
+\ei
+\nsl{The second page simulates classic shared Ethernet. All stations listen
+to the same cable; a signal needs up to about 25\,\textmu s to travel through
+the largest allowed collision domain (cable and repeaters). A station that
+starts sending during this time cannot hear that another station has already
+started: the two signals collide. Both senders notice it because they keep
+listening while they send, stop and send a short jam signal so that every
+station notices the collision, and then wait a random number $k$ of slot
+times before they try again. After every further collision the range for $k$
+doubles, up to 1023; after 16 attempts the frame is dropped. The simulation
+is exact in its timing (one step is 50\,ns) and uses fixed values of $k$ so
+that the lecture is reproducible; the checkbox ``random backoff'' draws them
+at random.
+\newline
+The two last scenarios explain the minimum frame size of 64 bytes. A sender
+can only detect a collision while it is still sending. The collision signal
+needs up to two times 25\,\textmu s to come back to it; so a frame must last at
+least one slot time of 51.2\,\textmu s, which at 10\,Mbit/s are 512 bits = 64
+bytes. With a 16 byte frame the sender has finished before the collision news
+arrives, believes the frame was delivered, and only a higher layer can repeat
+it.
+\newline
+Switched, full duplex Ethernet has no collisions any more: every cable
+connects exactly two devices, with separate pairs for each direction. CSMA/CD
+is still relevant for 10BASE-T1S, the single pair multidrop Ethernet for cars
+and machines (there optionally replaced by PLCA, a round robin scheme without
+collisions), and Wi-Fi uses the related CSMA/CA, because a radio cannot
+listen while it transmits and must avoid collisions instead of detecting them.}
+\os{\newpage}
+
 \item[{\rot\bf Why connect an embedded system?}]~\\[-\lblskip]
 \bi
 	\ite send measured data to a server or cloud service (monitoring, analysis)
@@ -56,65 +269,6 @@ or on Replit.
 		\ite outgoing connections work (DNS, HTTP, MQTT, NTP); ping (ICMP) does not
 		\ite incoming connections to a server on the device need the paid private gateway or port forwarding in VS Code
 	\ei
-\ei
-\os{\newpage}
-
-\item[{\rot\bf Layer models}]~\\[-\lblskip]
-\bi
-	\ite communication is split into layers; each layer uses the services of the layer below and offers a service to the layer above
-	\ite a layer can be replaced without changing the others (Wi-Fi instead of Ethernet, IPv6 instead of IPv4)
-	\ite the \textbf{OSI model} (7 layers) is the reference for terminology; the internet uses the simpler \textbf{TCP/IP model} (4 layers)
-\ei
-\begin{figure}[!hbtp]
-\begin{center}
-\resizebox{0.85\textwidth}{!}{%
-\begin{tikzpicture}[font=\sffamily\small,
-	osi/.style={draw,thick,minimum width=34mm,minimum height=7mm,fill=gray!8},
-	tcp/.style={draw,thick,minimum width=34mm,fill=rwucyan!8,align=center},
-	ex/.style={anchor=west,font=\sffamily\scriptsize,align=left}]
-	\foreach \n/\name in {7/Application,6/Presentation,5/Session,4/Transport,3/Network,2/Data link,1/Physical}
-		\node[osi] (o\n) at (0,{(\n-1)*0.7}) {\n\ \ \name};
-	\node[above] at (0,4.95) {\textbf{OSI}};
-	\node[tcp,minimum height=21mm] (ta) at (4.2,4.2) {Application};
-	\node[tcp,minimum height=7mm] (tt) at (4.2,2.1) {Transport};
-	\node[tcp,minimum height=7mm] (tn) at (4.2,1.4) {Internet};
-	\node[tcp,minimum height=14mm] (tl) at (4.2,0.35) {Link};
-	\node[above] at (4.2,4.95) {\textbf{TCP/IP}};
-	\node[ex] at (6.1,4.2) {HTTP, MQTT, DNS, NTP, DHCP};
-	\node[ex] at (6.1,2.1) {TCP, UDP};
-	\node[ex] at (6.1,1.4) {IPv4, IPv6, ICMP, (ARP)};
-	\node[ex] at (6.1,0.35) {Ethernet, Wi-Fi (802.11)};
-	\node[above,font=\sffamily\scriptsize] at (7.2,4.95) {\textbf{our ESP32 examples}};
-\end{tikzpicture}}
-\caption{OSI reference model and the TCP/IP model with the protocols used in this chapter}
-\end{center}
-\end{figure}
-\os{\newpage}
-
-\item[{\rot\bf Encapsulation}]~\\[-\lblskip]
-\bi
-	\ite on the way down, every layer puts its own \textbf{header} in front of the data it gets from above
-	\ite the receiver removes the headers layer by layer on the way up
-	\ite names of the data units: message (application), segment (TCP) or datagram (UDP), packet (IP), frame (link layer)
-\ei
-\begin{figure}[!hbtp]
-\begin{center}
-\resizebox{0.9\textwidth}{!}{%
-\begin{tikzpicture}[font=\sffamily\small,
-	b/.style={draw,thick,minimum height=7mm,anchor=west,inner sep=2pt}]
-	\newcommand{\app}[1]{\node[b,fill=green!15,minimum width=40mm] at (7,#1) {application data};}
-	\newcommand{\tcp}[1]{\node[b,fill=rwuviolet!25,minimum width=20mm] at (5,#1) {TCP 20};}
-	\newcommand{\ip}[1]{\node[b,fill=rwucyan!15,minimum width=20mm] at (3,#1) {IP 20};}
-	\app{3} \tcp{2} \app{2} \ip{1} \tcp{1} \app{1} \ip{0} \tcp{0} \app{0}
-	\node[b,fill=gray!25,minimum width=30mm] at (0,0) {Ethernet 14};
-	\node[b,fill=gray!25,minimum width=14mm] at (11,0) {FCS 4};
-	\foreach \y/\t in {3/message,2/segment,1/packet,0/frame} \node[left,font=\sffamily\scriptsize] at (-0.2,\y) {\t};
-\end{tikzpicture}}
-\caption{Encapsulation of application data in TCP, IPv4 and Ethernet (header sizes in bytes, minimum)}
-\end{center}
-\end{figure}
-\bi
-	\ite overhead: one byte of payload costs at least $14+20+20+4 = 58$ bytes of headers on Ethernet (plus preamble and gap) -- small values should be collected and sent together
 \ei
 \os{\newpage}
 \end{description}
@@ -160,7 +314,7 @@ not care whether it runs over a cable or over radio.}
 \bi
 	\ite \textbf{EtherType} tells the receiver what is inside: 0x0800 IPv4, 0x86DD IPv6, 0x0806 ARP
 	\ite \textbf{FCS}: CRC-32 over the frame; frames with errors are dropped silently -- repairing is the job of higher layers (TCP)
-	\ite today: twisted pair cables, full duplex, \textbf{switches} that learn which MAC address is reachable on which port -- no collisions any more
+	\ite today: twisted pair cables, full duplex, \textbf{switches} that learn which MAC address is reachable on which port -- no collisions any more (the old shared cable and its collisions: interactive page at the start of this chapter)
 	\ite for embedded systems
 	\bi
 		\ite Power over Ethernet: data and power on one cable (cameras, access points)
@@ -487,8 +641,8 @@ loop {
 	\draw[m] (8,-2.0) -- node[l]{SYN + ACK, seq = $y$, ack = $x+1$} (0,-2.8);
 	\draw[m] (0,-3.2) -- node[l]{ACK, ack = $y+1$} (8,-4.0);
 	\node[font=\sffamily\scriptsize] at (4,-4.6) {connection established: data in both directions};
-	\draw[m,rwucyandark] (0,-5.2) -- node[l]{data} (8,-6.0);
-	\draw[m,rwucyandark] (8,-6.4) -- node[l]{ACK (+ data)} (0,-7.2);
+	\draw[m,rwuviolet] (0,-5.2) -- node[l]{data} (8,-6.0);
+	\draw[m,rwuviolet] (8,-6.4) -- node[l]{ACK (+ data)} (0,-7.2);
 	\draw[m] (0,-7.8) -- node[l]{FIN} (8,-8.6);
 	\draw[m] (8,-8.8) -- node[l]{ACK, FIN} (0,-9.6);
 	\draw[m] (0,-9.6) -- node[l]{ACK} (8,-10.4);

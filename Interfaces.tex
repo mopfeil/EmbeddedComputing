@@ -975,6 +975,19 @@ debug console, bootloader & UART (via USB) & every PC can read it with a termina
 \ei
 \os{\newpage}
 
+\item[{\rot\bf Looking at the signals: the logic analyzer}]~\\[-\lblskip]
+\bi
+	\ite the Wokwi logic analyzer records up to 8 digital signals during the simulation
+	\ite stop the simulation $\rightarrow$ the recording is downloaded as a VCD file (value change dump)
+	\ite open it in PulseView (sigrok) or GTKWave
+	\bi
+		\ite PulseView has \textbf{protocol decoders}: UART, I$^2$C and SPI are shown as bytes, addresses, ACK/NACK
+	\ei
+	\ite the following slides show such recordings of our three examples -- and of typical errors
+	\ite this is the same work flow as with a real logic analyzer on real hardware -- and the most efficient way to find errors in serial communication
+\ei
+\os{\newpage}
+
 \item[{\rot\bf UART: asynchronous serial transmission}]~\\[-\lblskip]
 \bi
 	\ite idle line is high; a frame starts with a \textbf{start bit} (low)
@@ -1055,6 +1068,156 @@ loop {
 }
 \end{lstlisting}
 \wokwiws{08-uart_echo}
+\os{\newpage}
+
+\item[{\rot\bf UART echo in the logic analyzer}]~\\[-\lblskip]
+\begin{center}
+\adjustbox{min width=\linewidth,max width=\linewidth,max totalheight=0.5\textheight}{\input{figures/serial/uart_echo}}
+\end{center}
+\bi
+	\ite recorded in Wokwi (workspace \wslink{08-uart_echo}), the PC types \texttt{aZ7}
+	\ite 8.68\,\textmu s per bit, 86.8\,\textmu s per frame; the 17 bytes of the greeting leave back to back in 1.48\,ms -- the TX FIFO keeps the line busy
+	\ite the echo of `a' starts 96\,\textmu s after its stop bit: TX is still busy with \texttt{\textbackslash r\textbackslash n}
+\ei
+\nsl{The figure is drawn from a real recording: the example was run in Wokwi
+with the logic analyzer on TX (GP0) and, for this recording, on RX (GP1), and
+the PC sent the three characters \texttt{aZ7} through the serial monitor. The
+recording files and the script that turns them into these figures are in
+\texttt{examples/interfaces/traces}; PulseView with its UART decoder shows the
+same bytes.
+\newline
+Three things can be read from it. First, the bit time is 8.68\,\textmu s,
+i.e.\ 1/115\,200\,s, and a frame of 10 bits takes 86.8\,\textmu s. Second, the
+17 characters of \texttt{"UART echo ready\textbackslash r\textbackslash n"}
+follow each other without any gap: \texttt{uart\_puts()} only fills the 32
+byte transmit FIFO and returns, the hardware sends the bytes at the full rate
+of 11\,520 bytes per second. Third, the echo is not immediate. The `a' arrives
+while the controller is still sending the end of the greeting. The program
+converts it within a few microseconds, but the converted `A' has to wait in the
+TX FIFO until \texttt{\textbackslash r\textbackslash n} has left the pin, so it
+starts 96\,\textmu s after the stop bit of the `a'. From then on the echo runs
+exactly one frame behind the input: with equal baud rates on both sides it can
+never catch up, and a program that sends more than it receives would fill the
+TX FIFO and block in \texttt{uart\_putc()}.}
+\os{\newpage}
+
+\item[{\rot\bf One UART frame, measured}]~\\[-\lblskip]
+\begin{center}
+\adjustbox{min width=\linewidth,max width=\linewidth,max totalheight=0.5\textheight}{\input{figures/serial/uart_frame}}
+\end{center}
+\bi
+	\ite `A' = 0x41 = 0100\,0001: LSB first, so the line shows 1\,0\,0\,0\,0\,0\,1\,0 between start and stop bit
+	\ite the receiver synchronises on the falling edge of the start bit and samples in the middle of each bit (dots)
+\ei
+\nsl{This is the echoed `A' from the previous recording, zoomed in. The idle
+line is high, the falling edge starts the frame. The receiver does not know
+the transmitter's clock; it only knows the nominal bit time. It restarts its
+own timing at every start bit and then samples 1.5, 2.5, \ldots, 9.5 bit
+times later, in the middle of each data bit and of the stop bit. A real UART
+receiver such as the PL011 of the RP2040 runs its counter at 16 times the baud
+rate, so it finds the start edge to within 1/16 bit. Many UARTs, for example
+those of the STM32, take three samples around the middle and use the
+majority, which also filters short spikes.
+\newline
+Because every frame resynchronises, small clock differences do not
+accumulate over a whole message, only over one frame. The next slide shows
+how large the difference may be.}
+\os{\newpage}
+
+\item[{\rot\bf UART timing error: wrong baud rate}]~\\[-\lblskip]
+\begin{center}
+\adjustbox{min width=\linewidth,max width=\linewidth,max totalheight=0.46\textheight}{\input{figures/serial/uart_baud}}
+\end{center}
+\bi
+	\ite recorded: transmitter at 108\,000 instead of 115\,200 baud ($-6.25$\,\%), receiver at 115\,200
+	\bi
+		\ite `Hello' arrives as C8 E5 EC EC EF -- bit 7 set, a \textbf{framing error} on every one of the 69 bytes
+		\ite at 112\,000 baud ($-2.8$\,\%) all bytes arrive correctly
+	\ei
+	\ite budget: the stop bit sample at 9.5 bits may drift by less than half a bit $\Rightarrow$ $<$\,5\,\% \textbf{for both sides together}; rule of thumb: $\le$\,2\,\% each
+\ei
+\nsl{For this recording the transmitter was deliberately set to 108\,000 baud
+(\texttt{uart\_init(uart0, 108000)}, see
+\texttt{examples/interfaces/traces/variants}) and the recording was decoded
+with a receiver at 115\,200 baud. The receiver is 6.7\,\% too fast. The upper
+row of dots shows a receiver with the right baud rate: every sample lies in
+the middle of its bit. In the lower row the sample points move to the left by
+0.07 bit per bit. Up to D6 they still hit the right bit. The sample for D7 at
+8.5 receiver bit times lands at 7.97 transmitter bit times, still inside D6;
+the stop bit sample lands inside D7, which is 0 for every ASCII character. So
+the receiver reports a framing error, and every character whose bit 6 is 1
+(all letters) gets bit 7 set: `e' = 0x65 becomes 0xE5. Digits have bit 6 = 0
+and arrive with the right value, but also with a framing error. Garbage
+characters in a terminal that mostly look like letters with the high bit set
+are the typical sign of a slightly wrong baud rate; completely random
+characters mean a factor of two or more.
+\newline
+With 112\,000 baud ($-2.8$\,\%) the same text is received correctly.
+Decoding the echo recording with a receiver clock that is off by 2, 4, 5, 6 and
+8\,\% shows the limit: up to 4\,\% everything is correct, from 5\,\% on bytes
+are lost. Theory gives half a bit over 9.5 bits, 5.3\,\%, minus the
+uncertainty of the start edge detection (1/16 bit) and minus the slope of real
+edges. This budget is shared by both sides, therefore each side should stay
+within about 2\,\%. Typical sources of baud rate errors are internal RC
+oscillators (1--3\,\%, depending on temperature) and the rounding of the baud
+rate divider: an AVR with a 16\,MHz crystal produces 111\,111 instead of
+115\,200 baud ($-3.5$\,\%) in normal mode -- which works with a precise
+partner, but not with a second inaccurate one.}
+\os{\newpage}
+
+\item[{\rot\bf UART error: garbage after reset}]~\\[-\lblskip]
+\begin{center}
+\adjustbox{min width=\linewidth,max width=\linewidth,max totalheight=0.36\textheight}{\input{figures/serial/uart_start}}
+\end{center}
+\bi
+	\ite recorded at start-up: TX is low for 550\,\textmu s until \texttt{uart\_init()} switches the pin to the UART
+	\ite a receiver that is already listening sees a \textbf{break} (start bit, data 0x00, no stop bit) and often one wrong character
+	\ite remedy: configure the UART first, pull-up resistor (10\,k$\Omega$) on TX, receiver discards input with framing errors
+\ei
+\nsl{After a reset all RP2040 pins are inputs with the pull-down resistor
+enabled. Until the program calls \texttt{uart\_init()} and
+\texttt{gpio\_set\_function()}, the TX line is therefore low -- in the
+recording for 550\,\textmu s, the time the Arduino core needs before
+\texttt{setup()} runs. For a receiver that is already listening, a line that
+is low for longer than a frame is a \emph{break} condition: it sees a start
+bit, eight 0 bits and a missing stop bit. Depending on the device this gives a
+0x00 byte, a framing error or a break interrupt. Only 0.64\,\textmu s after
+the line has gone high the first start bit follows; a receiver that is still
+busy with the break can miss the beginning of the first character. This is
+why many devices print one garbage character after a reset, and why a
+bootloader or a modem that reacts to break can be triggered accidentally. An
+external pull-up keeps the line idle during reset; initialising the UART as
+the very first action shortens the low phase; the receiving side should throw
+away characters with a framing error.}
+\os{\newpage}
+
+\item[{\rot\bf UART error: receive overrun and other classics}]~\\[-\lblskip]
+\begin{center}
+\adjustbox{min width=\linewidth,max width=\linewidth,max totalheight=0.36\textheight}{\input{figures/serial/uart_overrun}}
+\end{center}
+\bi
+	\ite at 115\,200 baud the 32 byte RX FIFO is full after 2.78\,ms; a loop that is busy for 5\,ms loses 25 bytes of a burst
+	\ite remedy: receive interrupt or DMA into a ring buffer, hardware flow control (RTS/CTS)
+	\ite the classics without an oscilloscope: TX and RX not crossed, no common ground, 5\,V device on a 3.3\,V pin, RS-232 levels ($\pm$12\,V, inverted) directly on the controller
+\ei
+\nsl{The figure is a calculation, not a recording: the PC sends a long
+burst while the program is busy for 5\,ms, for example in
+\texttt{sleep\_ms(5)}, while printing a long line or while it waits for a slow
+sensor. A new byte arrives every 86.8\,\textmu s; after 32 bytes the receive
+FIFO is full and every further byte is lost. The PL011 sets the overrun flag,
+but the bytes are gone. In the echo example the loop polls all the time, so it
+does not happen there -- but add a \texttt{sleep\_ms(5)} to the loop, paste a
+long text into the serial monitor and characters are missing. The cure is to
+empty the FIFO in an interrupt handler (the RP2040 raises it when the FIFO is
+half full or after a time-out) or by DMA into a ring buffer that the main loop
+reads at its own pace. With hardware flow control the receiver de-asserts RTS
+when its buffer is nearly full and the transmitter pauses.
+\newline
+Most UART problems in the lab are not timing problems at all. TX of one side
+belongs to RX of the other, both sides need a common ground, and the levels
+must match: a 5\,V Arduino output on an RP2040 input exceeds its absolute
+maximum rating, and a real RS-232 port (D-sub connector) uses $\pm 12$\,V with
+inverted logic and needs a level converter such as the MAX3232.}
 \os{\newpage}
 
 \item[{\rot\bf I$^2$C: a two-wire bus}]~\\[-\lblskip]
@@ -1178,6 +1341,130 @@ loop {
 \ei
 \os{\newpage}
 
+\item[{\rot\bf I$^2$C in the logic analyzer: reading WHO\_AM\_I}]~\\[-\lblskip]
+\begin{center}
+\adjustbox{min width=\linewidth,max width=\linewidth,max totalheight=0.46\textheight}{\input{figures/serial/i2c_whoami}}
+\end{center}
+\bi
+	\ite recorded in workspace \wslink{09-i2c_mpu6050}: \texttt{readRegs(0x75, \&id, 1)} as one combined transfer
+	\ite address byte 0x68 + W = 0xD0, register 0x75, repeated START, 0x68 + R = 0xD1, data 0x68
+	\ite the controller answers the last data byte with \textbf{NACK}, then STOP
+	\ite SCL period 2.50\,\textmu s = 400\,kHz; the whole register read takes 97.6\,\textmu s
+\ei
+\nsl{The recording shows exactly the sequence from the slide on register
+reads. After START the controller sends the 7 bit address 0x68 followed by
+the R/$\overline{\mbox{W}}$ bit 0, which together form the byte 0xD0. The
+MPU6050 pulls SDA low during the ninth clock: ACK. The second byte is the
+register address 0x75 (WHO\_AM\_I), again acknowledged. Instead of a STOP
+the controller now generates a repeated START (SDA falls while SCL is high)
+and sends the address with R/$\overline{\mbox{W}}$ = 1, 0xD1. Now the
+direction of SDA changes: the sensor drives the data byte 0x68, and the
+controller answers with NACK, the signal for ``no more bytes''. STOP releases
+the bus.
+\newline
+The SCL period is 2.50\,\textmu s, i.e.\ exactly 400\,kHz. After every ninth
+bit the RP2040 controller adds about 1.3\,\textmu s before the next byte
+starts, so the whole transfer takes 97.6\,\textmu s. Of its 36 data and
+acknowledge bits only 8 are payload; the rest are addresses, the register
+number and acknowledges. The program prints \texttt{WHO\_AM\_I = 0x68}, the value the
+datasheet promises -- reading this register is the usual first check that the
+wiring and the address are correct.}
+\os{\newpage}
+
+\item[{\rot\bf I$^2$C burst read: the timing budget}]~\\[-\lblskip]
+\begin{center}
+\adjustbox{min width=\linewidth,max width=\linewidth,max totalheight=0.34\textheight}{\input{figures/serial/i2c_burst}}
+\end{center}
+\bi
+	\ite recorded: one transfer reads all six acceleration bytes; Z = 0x4000 = 16\,384 = 1.000\,g (the sensor lies flat)
+	\ite 212.8\,\textmu s every 500\,ms: the bus is busy for 0.04\,\% of the time
+	\ite at most about 4\,700 such readings per second at 400\,kHz, about 1\,200 at 100\,kHz
+	\ite six single-register reads would need $6 \times 97.6 = 586$\,\textmu s instead of 213\,\textmu s
+\ei
+\nsl{The loop of the example reads the six bytes ACCEL\_XOUT\_H to
+ACCEL\_ZOUT\_L in one transfer. The MPU6050 increments its register pointer
+after every byte, the controller acknowledges each byte except the last. The
+recording shows X = 0, Y = 0 and Z = 0x4000 = 16\,384: in the $\pm 2$\,g
+range 16\,384 counts are 1\,g, the earth's gravity on a sensor lying flat --
+which is what Wokwi simulates until you change the values in the sensor's
+dialog.
+\newline
+The transfer takes 212.8\,\textmu s for 83 clock cycles. Repeated every
+500\,ms, the bus is idle nearly all the time, and many more sensors could
+share it. The figure also gives the upper limit: back to back, about 4\,700
+readings per second fit on a 400\,kHz bus, at 100\,kHz only a quarter. A
+1\,kHz vibration measurement would already use a fifth of a 400\,kHz bus, and
+the CPU would spend that time waiting in \texttt{i2c\_read\_blocking()} unless
+the transfer runs by DMA or interrupt. This is the kind of estimate to make
+before choosing I$^2$C over SPI. The one-time write to PWR\_MGMT\_1 (wake up)
+took 71.3\,\textmu s.}
+\os{\newpage}
+
+\item[{\rot\bf I$^2$C error: wrong address $\rightarrow$ NACK}]~\\[-\lblskip]
+\begin{center}
+\adjustbox{min width=\linewidth,max width=\linewidth,max totalheight=0.38\textheight}{\input{figures/serial/i2c_nack}}
+\end{center}
+\bi
+	\ite recorded with address 0x69 instead of 0x68 (on many MPU6050 boards the AD0 pin selects 0x69)
+	\ite nobody answers: SDA stays high in the ninth clock, the controller stops after 26\,\textmu s
+	\ite C: \texttt{i2c\_write\_blocking()} returns \texttt{PICO\_ERROR\_GENERIC} -- check it; Rust: \texttt{Err(\ldots)} instead of \texttt{unwrap()} in a product
+	\ite same picture for: missing supply, SDA/SCL swapped, sensor still in reset
+\ei
+\nsl{For this recording only the address constant was changed to 0x69 (see
+\texttt{examples/interfaces/traces/variants}). On the bus the controller sends
+0xD2 = 0x69 + W. No device has this address, so nobody pulls SDA low during
+the ninth clock. The pull-up keeps it high, which is a NACK, and the
+controller aborts the transfer with STOP. On a real Pico the SDK function
+then returns \texttt{PICO\_ERROR\_GENERIC}; the program must check this,
+otherwise it works with whatever was in the buffer. In Wokwi the program
+stalled after the NACK and printed nothing -- simulators do not reproduce
+every error path of the hardware.
+\newline
+An address NACK has many causes: the wrong address (MPU6050 0x68 or 0x69 via
+AD0, many displays 0x3C or 0x3D, datasheets that give the 8 bit form 0xD0
+instead of the 7 bit address 0x68), a sensor without supply, SDA and SCL
+swapped, or a sensor that is still starting up. An I$^2$C scanner, a small
+program that tries all addresses from 0x08 to 0x77 and prints those that
+answer, is the first tool to use.}
+\os{\newpage}
+
+\item[{\rot\bf I$^2$C error: pull-up resistors too weak}]~\\[-\lblskip]
+\begin{center}
+\adjustbox{min width=\linewidth,max width=\linewidth,max totalheight=0.4\textheight}{\input{figures/serial/i2c_rise}}
+\end{center}
+\bi
+	\ite open drain: only the pull-up charges the bus capacitance, so rising edges are slow
+	\ite 4.7\,k$\Omega$ is fine at 100\,kHz but too slow for 400\,kHz with 100\,pF; the internal pull-ups (\textasciitilde 50\,k$\Omega$) never reach a valid high level
+	\ite Wokwi does not model this: the example also works without any pull-up -- the real board does not
+	\ite related: a peripheral that holds SDA low after a reset in the middle of a transfer $\rightarrow$ send 9 clocks and a STOP
+\ei
+\nsl{The figure is a calculation of the RC charging curve of the bus. Falling
+edges are fast because a transistor pulls the line low; rising edges depend
+only on the pull-up resistor $R_P$ and the capacitance of all pins and wires,
+typically 50 to 200\,pF on a breadboard. The I$^2$C specification limits the
+rise time from 30\,\% to 70\,\% of the supply to 1000\,ns in standard mode and
+300\,ns in fast mode. With 100\,pF, 4.7\,k$\Omega$ gives 398\,ns: fine at
+100\,kHz, too slow at 400\,kHz. 2.2\,k$\Omega$ gives 186\,ns. The internal
+pull-ups of the RP2040 have about 50\,k$\Omega$; the line needs more than
+4\,\textmu s to rise and never reaches the input high threshold during the
+1.25\,\textmu s high phase of SCL. The example only enables them with
+\texttt{gpio\_pull\_up()}; its comment asks for external 4.7\,k$\Omega$
+resistors on a real board, which meet the limit with short wires and few
+devices (about 50\,pF). Wokwi does not simulate this analog behaviour: in
+the simulation the transfer works even with all pull-ups disabled (we tried),
+on a real board it fails. Too strong pull-ups are not good either:
+the open-drain outputs may sink only 3\,mA, which limits $R_P$ to about
+1\,k$\Omega$ at 3.3\,V.
+\newline
+A second classic is a bus that hangs. If the controller is reset in the
+middle of a read, the peripheral may be just driving a 0 bit and keeps SDA low
+forever, waiting for clocks. Since nothing on the bus resets it, the
+controller has to free it: switch SCL to GPIO, toggle it up to nine times
+until SDA is high, then generate a STOP. Peripherals may also stretch the
+clock by holding SCL low; controllers that do not support clock stretching
+read wrong data from such devices.}
+\os{\newpage}
+
 \item[{\rot\bf SPI: Serial Peripheral Interface}]~\\[-\lblskip]
 \bi
 	\ite synchronous, full duplex: with every clock one bit goes out on COPI and one comes in on CIPO
@@ -1280,6 +1567,102 @@ void show(uint8_t pattern) {
 \ei
 \os{\newpage}
 
+\item[{\rot\bf SPI in the logic analyzer}]~\\[-\lblskip]
+\begin{center}
+\adjustbox{min width=\linewidth,max width=\linewidth,max totalheight=0.48\textheight}{\input{figures/serial/spi_byte}}
+\end{center}
+\bi
+	\ite recorded in workspace \wslink{10-spi_shift_register}: pattern 0x04, 8 clocks, then the latch pulse
+	\ite one byte in 4\,\textmu s; the latch follows 0.58\,\textmu s after the last clock
+	\ite the latch pulse is only 8\,ns wide -- below the minimum pulse width of a 74HC595 at 3.3\,V
+	\ite simulator $\neq$ hardware: Wokwi clocks at 2\,MHz although \texttt{spi\_init()} reports 1\,000\,000, and changes COPI exactly at the sampling edge
+\ei
+\nsl{The recording shows the third transfer of the running light, the
+pattern 0x04: COPI is high only during bit b2. The clock idles low and the
+peripheral samples on the rising edges (dashed), mode 0. A whole byte takes
+4\,\textmu s, and 0.58\,\textmu s after the last clock the program raises the
+latch: \texttt{spi\_write\_blocking()} has waited until the shift register of
+the SPI block was empty.
+\newline
+Two details are worth a closer look. The latch pulse is two consecutive
+\texttt{gpio\_put()} calls, one clock cycle apart: 8\,ns. The 74HC595
+datasheet (e.g.\ TI SN74HC595) requires at least 16\,ns at 4.5\,V and 80\,ns
+at 2\,V for the latch pulse, so at 3.3\,V the pulse is far too short. It
+usually works on the bench because typical parts are much faster than the
+guaranteed minimum, but it may fail with another batch, at high temperature
+or with a long wire. A few NOPs or \texttt{busy\_wait\_us(1)} between the two
+calls fix it.
+\newline
+Second, the recording itself is not exact. \texttt{spi\_init()} returns the
+real baud rate, 1\,000\,000, but the simulated clock has a period of
+0.50\,\textmu s, i.e.\ 2\,MHz. And Wokwi changes COPI at the same instant as
+the rising clock edge, while the real PL022 changes it on the falling edge,
+half a clock earlier. Wokwi checks the logic, not the timing: setup and hold
+times, pulse widths and clock frequencies must be measured on the hardware
+with a real logic analyzer or oscilloscope.}
+\os{\newpage}
+
+\item[{\rot\bf SPI error: latch before the byte is out}]~\\[-\lblskip]
+\begin{center}
+\adjustbox{min width=\linewidth,max width=\linewidth,max totalheight=0.42\textheight}{\input{figures/serial/spi_latch_early}}
+\end{center}
+\bi
+	\ite recorded with \texttt{spi\_get\_hw(spi0)->dr = pattern;} \\ instead of \texttt{spi\_write\_blocking()} -- this write only fills the TX FIFO
+	\ite the latch comes 64\,ns after the first clock: the LEDs show the previous byte shifted by one bit plus the new MSB -- 0x81 instead of 0x80
+	\ite remedy: wait until the SPI block is no longer busy (C: \texttt{spi\_write\_blocking()}, Rust: \texttt{spi.flush()})
+\ei
+\nsl{This variant writes the byte directly into the data register of the SPI
+block and raises the latch immediately afterwards. The data register is only
+the entrance of the 8 entry TX FIFO; the hardware starts shifting the byte out
+when the CPU is already further. The recording shows the latch 64\,ns after
+the first clock edge. At that moment the shift register contains the previous
+pattern shifted by one position plus the first bit of the new byte, and that
+is what the outputs show. The right column was calculated with this model and
+checked against the outputs Q0--Q3 and Q7 that were recorded as well: the
+running light lags one step behind, and at the turning point the LEDs show
+0x81, two lights at once.
+\newline
+The error is easy to make, because non-blocking writes are the normal case:
+\texttt{embedded\_hal::spi::SpiBus::write()} in Rust may also return before
+the last bit has left, which is why the Rust example calls \texttt{flush()}.
+Whenever a chip select or a latch is controlled by a GPIO, the program must
+wait until the SPI block is idle (busy flag), not only until the FIFO accepted
+the data.}
+\os{\newpage}
+
+\item[{\rot\bf SPI error: wrong mode and other classics}]~\\[-\lblskip]
+\begin{center}
+\adjustbox{min width=\linewidth,max width=\linewidth,max totalheight=0.4\textheight}{\input{figures/serial/spi_mode}}
+\end{center}
+\bi
+	\ite controller in mode 1, peripheral in mode 0: the data changes exactly when it is sampled $\rightarrow$ bits shifted by one or random, often only at higher clock rates
+	\ite Wokwi's 74HC595 worked in mode 1 as well (tried) -- it does not check setup and hold times
+	\ite the classics: MSB/LSB first, chip select not released between frames (or released inside one), clock too fast for long wires, a module that does not release CIPO, forgetting that reading means sending dummy bytes
+\ei
+\nsl{This figure is drawn by hand, not recorded. In mode 0 the controller
+changes COPI on the falling edge, so the data is stable for half a clock
+period around the rising edge where the peripheral samples it. A controller
+in mode 1 changes the data on the rising edge -- exactly when a mode 0
+peripheral samples. What the peripheral then reads depends on propagation
+delays: sometimes the old bit, so the whole byte appears shifted by one,
+sometimes the new one, so it seems to work. Such errors often appear only
+with a higher clock rate, a longer cable or a different temperature. The
+datasheet of every SPI device states the mode, usually as a timing diagram
+rather than as a number; read the diagram.
+\newline
+We changed the example to mode 1 (\texttt{SPI\_CPHA\_1}) and Wokwi still
+showed the right pattern: the simulated 74HC595 takes the value of DS at the
+clock edge without any setup time. Other typical SPI errors: bit order (a few
+devices expect LSB first), the chip select (many devices start a command with
+the falling edge of CS and execute it with the rising edge; releasing CS
+between the bytes of one command, or never releasing it, breaks the
+protocol), signal integrity (above a few MHz, wires of more than 20\,cm cause
+ringing that produces extra clock edges -- lower the clock or add series
+resistors), a peripheral that drives CIPO even when it is not selected (some
+cheap SD card modules) and blocks the other devices, and reads: SPI is full
+duplex, so to read $n$ bytes the controller must send $n$ dummy bytes.}
+\os{\newpage}
+
 \item[{\rot\bf Interfaces beyond the board}]~\\[-\lblskip]
 \bi
 	\ite \textbf{USB}: differential pair, host-controlled, up to 12\,Mbit/s on the RP2040 (full speed)
@@ -1294,18 +1677,6 @@ void show(uint8_t pattern) {
 		\ite the RP2040 has no CAN controller: use an external one (MCP2515 via SPI) or emulate it with PIO
 	\ei
 	\ite \textbf{PIO} (RP2040 specific): small state machines that execute their own I/O programs -- for protocols that have no hardware block (WS2812 LEDs, VGA, extra UARTs, CAN)
-\ei
-\os{\newpage}
-
-\item[{\rot\bf Looking at the signals: the logic analyzer}]~\\[-\lblskip]
-\bi
-	\ite the Wokwi logic analyzer records up to 8 digital signals during the simulation
-	\ite stop the simulation $\rightarrow$ the recording is downloaded as a VCD file (value change dump)
-	\ite open it in PulseView (sigrok) or GTKWave
-	\bi
-		\ite PulseView has \textbf{protocol decoders}: UART, I$^2$C and SPI are shown as bytes, addresses, ACK/NACK
-	\ei
-	\ite this is the same work flow as with a real logic analyzer on real hardware -- and the most efficient way to find errors in serial communication
 \ei
 \os{\newpage}
 
